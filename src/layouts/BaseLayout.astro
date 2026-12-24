@@ -22,6 +22,7 @@ const pageTitle = title ? `${title} · 日记苯` : '日记苯 · C6H6.log';
     <title>{pageTitle}</title>
   </head>
   <body>
+    <slot name="before-notebook" />
     <div class:list={["site", { "notebook": ruled }]}>
       <header class="site-header">
         <a href="/" class="brand">
