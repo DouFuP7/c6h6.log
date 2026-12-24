@@ -1,0 +1,14 @@
+---
+import PostList from '../components/PostList.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPostsNewestFirst } from '../lib/posts';
+
+const posts = (await getPostsNewestFirst()).slice(0, 5);
+---
+<BaseLayout ruled>
+  <section class="intro">
+    <h1>写点代码，记点生活。</h1>
+    <p>你好，我是 Sulf。这里收着我的开发笔记和日常。</p>
+  </section>
+  <PostList posts={posts} />
+</BaseLayout>

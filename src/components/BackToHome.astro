@@ -1,0 +1,46 @@
+---
+import { Badge, SketchProvider } from 'sketchbook-ui';
+---
+
+<a class="back-link" href="/">
+  <SketchProvider>
+    <Badge
+      width={144}
+      height={42}
+      showShadow={false}
+      colors={{
+        bg: 'var(--paper)',
+        bgOverlay: 'var(--paper)',
+        stroke: 'var(--rule)',
+        text: 'var(--accent)',
+      }}
+      typography={{ fontFamily: 'inherit', fontSize: '1rem', fontWeight: 400 }}
+    >
+      返回首页
+    </Badge>
+  </SketchProvider>
+</a>
+
+<style>
+  .back-link {
+    display: inline-flex;
+    text-decoration: none;
+  }
+
+  .back-link :global(.sketch-badge) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .back-link :global(.sketch-badge-content) {
+    position: absolute;
+    white-space: nowrap;
+  }
+
+  .back-link:hover :global(.sketch-badge-content),
+  .back-link:focus-visible :global(.sketch-badge-content) {
+    text-decoration: underline;
+  }
+</style>

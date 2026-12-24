@@ -1,0 +1,64 @@
+---
+import type { CollectionEntry } from 'astro:content';
+
+interface Props {
+  posts: CollectionEntry<'posts'>[];
+}
+
+const { posts } = Astro.props;
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'UTC',
+});
+---
+<ul class="post-list">
+  {posts.map(({ id, data }) => (
+    <li class="post-row">
+      <div class="post-meta">
+        <time datetime={data.publishedAt.toISOString().slice(0, 10)}>
+          {dateFormat.format(data.publishedAt)}
+        </time>
+        <span>{data.category}</span>
+      </div>
+      <div>
+        <h2><a data-rough-underline href={`/posts/${id}/`}>{data.title}</a></h2>
+        <p>{data.description}</p>
+      </div>
+    </li>
+  ))}
+</ul>
+
+<script>
+  import { annotate } from 'rough-notation';
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-rough-underline]')) {
+    const underline = annotate(link, {
+      type: 'underline',
+      color: getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
+      multiline: true,
+      padding: 2,
+      strokeWidth: 1.5,
+      iterations: 1,
+      animationDuration: 180,
+    });
+
+    const updateUnderline = () => {
+      const active = link.matches(':hover, :focus-visible');
+      if (active && !underline.isShowing()) {
+        underline.animate = !reduceMotion.matches;
+        underline.show();
+      } else if (!active && underline.isShowing()) {
+        underline.hide();
+      }
+      link.toggleAttribute('data-rough-active', underline.isShowing());
+    };
+
+    link.addEventListener('mouseenter', updateUnderline);
+    link.addEventListener('mouseleave', updateUnderline);
+    link.addEventListener('focus', updateUnderline);
+    link.addEventListener('blur', updateUnderline);
+  }
+</script>

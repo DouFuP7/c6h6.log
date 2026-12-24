@@ -1,0 +1,23 @@
+{
+  "name": "c6h6.log",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "@astrojs/react": "^5.0.7",
+    "@chinese-fonts/yozai": "^3.0.0",
+    "astro": "~6.4.8",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "rough-notation": "^0.5.1",
+    "sketchbook-ui": "^1.0.1"
+  }
+}

@@ -1,0 +1,14 @@
+---
+const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
+const bookmarks = [
+  { href: '/', label: '首页' },
+  { href: '/archive/', label: '归档' },
+];
+---
+<nav class="bookmarks" aria-label="日记本书签">
+  {bookmarks.map(({ href, label }) => (
+    <a href={href} aria-current={currentPath === (href.replace(/\/$/, '') || '/') ? 'page' : undefined}>
+      {label}
+    </a>
+  ))}
+</nav>

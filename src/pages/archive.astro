@@ -1,0 +1,13 @@
+---
+import PostList from '../components/PostList.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getPostsNewestFirst } from '../lib/posts';
+
+const posts = await getPostsNewestFirst();
+---
+<BaseLayout title="归档" ruled>
+  <section class="intro">
+    <h1>日记归档</h1>
+  </section>
+  <PostList posts={posts} />
+</BaseLayout>

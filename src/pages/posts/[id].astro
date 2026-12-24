@@ -1,0 +1,32 @@
+---
+import { getCollection, render } from 'astro:content';
+import type { CollectionEntry } from 'astro:content';
+import BackToHome from '../../components/BackToHome.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('posts');
+  return posts.map((post) => ({
+    params: { id: post.id },
+    props: { post },
+  }));
+}
+
+interface Props {
+  post: CollectionEntry<'posts'>;
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+const date = post.data.publishedAt.toISOString().slice(0, 10);
+---
+<BaseLayout title={post.data.title} description={post.data.description}>
+  <article class="article">
+    <header>
+      <p class="article-meta"><time datetime={date}>{date}</time> · {post.data.category}</p>
+      <h1>{post.data.title}</h1>
+    </header>
+    <Content />
+  </article>
+  <BackToHome />
+</BaseLayout>

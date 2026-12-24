@@ -1,0 +1,36 @@
+---
+import '@chinese-fonts/yozai/dist/Yozai-Regular/result.css';
+import Bookmarks from '../components/Bookmarks.astro';
+import '../styles/global.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  ruled?: boolean;
+}
+
+const { title, description = '写点代码，记点生活。', ruled = false } = Astro.props;
+const pageTitle = title ? `${title} · 日记苯` : '日记苯 · C6H6.log';
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href="/benzene.svg" />
+    <title>{pageTitle}</title>
+  </head>
+  <body>
+    <div class:list={["site", { "notebook": ruled }]}>
+      <header class="site-header">
+        <a href="/" class="brand">
+          <img class="brand-logo" src="/benzene.svg" alt="" width="26" height="26" />
+          日记苯 <small>C6H6.log</small>
+        </a>
+        <Bookmarks />
+      </header>
+      <main class:list={["page-content", { "ruled-page": ruled }]}><slot /></main>
+    </div>
+  </body>
+</html>
