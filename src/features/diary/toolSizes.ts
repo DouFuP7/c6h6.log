@@ -56,6 +56,12 @@ export function enableToolSizes(wheel: HTMLElement, sheet: HTMLElement, select: 
 
     function finish(event: PointerEvent) {
       if (pointer !== event.pointerId) return;
+      // 外弧接管指针后，松手事件仍发给滑块。回到圆心时按实际位置选择写字。
+      if (document.elementFromPoint(event.clientX, event.clientY) === center) {
+        cancel();
+        select('write');
+        return;
+      }
       drag(event);
       pointer = undefined;
       cancelDrag = undefined;

@@ -34,8 +34,7 @@ export function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-export function paperPoint(sheet: HTMLElement, event: MouseEvent): Point {
-  const bounds = sheet.getBoundingClientRect();
+export function paperPoint(sheet: HTMLElement, event: MouseEvent, bounds = sheet.getBoundingClientRect()): Point {
   const scale = paperWidth / bounds.width;
   return {
     x: Math.round((event.clientX - bounds.left) * scale),

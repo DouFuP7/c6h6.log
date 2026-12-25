@@ -9,7 +9,7 @@ interface Props {
 const { firstPage } = Astro.props;
 ---
 <section class="diary" id="diary" data-first-page={firstPage} hidden>
-  <div class="diary-sheet" tabindex="0" aria-label="日记纸，点击书写，回车落笔，拖动划掉，长按或按 Shift 加 F10 选择工具">
+  <div class="diary-sheet" tabindex="0" aria-label="日记纸，点击书写，回车落笔，长按或按 Shift 加 F10 选择画笔、橡皮或写字">
     <div class="diary-ink"></div>
     <svg class="diary-marks" aria-hidden="true"></svg>
     <div class="diary-photos"></div>
