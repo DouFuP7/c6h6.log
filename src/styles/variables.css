@@ -13,6 +13,6 @@
   --tab-turn-duration: var(--page-turn-duration);
 }
 
-:root:has(#diary) {
+:root:has(body[data-view="notes"]) {
   --tab-turn-duration: 500ms;
 }

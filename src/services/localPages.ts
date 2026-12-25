@@ -150,12 +150,12 @@ export function refreshLocalPage() {
   window.dispatchEvent(new CustomEvent(localPagesChanged, { detail: true }));
 }
 
-export function navigateLocalPage(id: string, mode: 'push' | 'replace') {
+export function navigateNotebook(href: string, mode: 'push' | 'replace') {
   if (mode === 'push') {
     const position = (history.state?.diaryPosition ?? 0) + 1;
-    history.pushState({ diaryPosition: position }, '', localPageHref(id));
+    history.pushState({ diaryPosition: position }, '', href);
   } else {
-    history.replaceState(history.state, '', localPageHref(id));
+    history.replaceState(history.state, '', href);
   }
   refreshLocalPage();
 }

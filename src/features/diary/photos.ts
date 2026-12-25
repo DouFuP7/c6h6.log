@@ -215,11 +215,11 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
   picker.addEventListener('change', () => {
     const files = Array.from(picker.files ?? []);
     picker.value = '';
-    if (files.length) pinFiles(files, defaultPoint());
+    if (!tools.hidden && files.length) pinFiles(files, defaultPoint());
   });
   // 文件掉在页边时，避免浏览器直接打开文件而离开日记。
   function guardFileDrop(event: DragEvent) {
-    if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    if (!tools.hidden && event.dataTransfer?.types.includes('Files')) event.preventDefault();
   }
   document.addEventListener('dragover', guardFileDrop);
   document.addEventListener('drop', guardFileDrop);

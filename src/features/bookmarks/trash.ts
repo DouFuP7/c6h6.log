@@ -1,4 +1,4 @@
-import { currentPageId, localPageHref, navigateLocalPage, preparePageChange, readLocalPages, updateLocalPage, type LocalPage } from '@/services/localPages';
+import { currentPageId, localPageHref, navigateNotebook, preparePageChange, readLocalPages, updateLocalPage, type LocalPage } from '@/services/localPages';
 
 async function flyBookmark(label: string, start: DOMRect, bin: HTMLElement, direction: 'normal' | 'reverse') {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !bin.animate) return;
@@ -50,7 +50,7 @@ async function turnToNeighbor(index: number, removedId: string) {
   const pages = readLocalPages();
   const neighbor = pages[index] ?? pages.at(-1);
   if (!neighbor) return;
-  navigateLocalPage(neighbor.id, 'replace');
+  navigateNotebook(localPageHref(neighbor.id), 'replace');
   leave?.cancel();
   if (animate) {
     await content.animate([
@@ -255,7 +255,7 @@ export function enableTrash(list: HTMLElement, findLink: (id: string) => HTMLAnc
       site.inert = false;
       if (id === currentId && currentPageId() === id) {
         const fallback = readLocalPages()[0];
-        location.replace(fallback ? localPageHref(fallback.id) : '/');
+        navigateNotebook(fallback ? localPageHref(fallback.id) : '/', 'replace');
       }
     }
   });

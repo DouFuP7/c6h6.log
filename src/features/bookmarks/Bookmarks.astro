@@ -46,7 +46,8 @@ const bookmarks = [
   const form = document.querySelector<HTMLFormElement>('[data-new-page-form]');
   const status = document.querySelector<HTMLElement>('[data-create-status]');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const builtInCount = list.childElementCount;
+  const builtInLinks = Array.from(list.querySelectorAll('a'));
+  const builtInCount = builtInLinks.length;
   const locals = new Map<string, HTMLAnchorElement>();
   const trash = enableTrash(list, id => locals.get(id));
   const theme = getComputedStyle(document.documentElement);
@@ -95,15 +96,17 @@ const bookmarks = [
   function refreshBookmarks() {
     const pages = readLocalPages();
     const id = currentPageId();
+    const path = location.pathname.replace(/\/$/, '');
+    const builtIn = builtInLinks.findIndex(link => link.pathname.replace(/\/$/, '') === path);
+    const next = localPageIndex(id);
+    const index = next < 0 ? builtIn : builtInCount + next;
     const previous = lastPages;
     lastPages = pages;
     // 选日期或清理垃圾桶不会改变右侧页签。普通切页连目录比较也可以跳过。
     if (previous === pages || (previous && previous.length === pages.length &&
         pages.every((page, i) => page.id === previous[i].id && page.title === previous[i].title))) {
       if (previous !== pages) trash.refresh();
-      const next = localPageIndex(id);
-      const index = next < 0 ? -1 : builtInCount + next;
-      if (index === active || (!id && active < builtInCount)) return;
+      if (index === active) return;
       trash.dismiss();
       selected?.removeAttribute('aria-current');
       links[index]?.setAttribute('aria-current', 'page');
@@ -151,8 +154,6 @@ const bookmarks = [
         link.title = page.title;
         link.firstElementChild!.textContent = page.title;
       }
-      if (page.id === id) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
       const position = list.children[index + builtInCount] ?? null;
       if (link.parentElement !== position) list.insertBefore(link.parentElement!, position);
     });
@@ -160,8 +161,9 @@ const bookmarks = [
     trash.refresh();
     links = Array.from(list.querySelectorAll('a'));
     list.style.setProperty('--intervals', String(links.length - 1));
-    const index = links.findIndex(link => link.hasAttribute('aria-current'));
     links.forEach((link, i) => {
+      if (i === index) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
       const distance = Math.abs(i - Math.max(0, index));
       link.parentElement!.style.setProperty('--order', String(i));
       link.style.setProperty('--bookmark-depth', String(Math.min(6, distance)));
@@ -215,7 +217,9 @@ const bookmarks = [
       try {
         const id = createLocalPage(title);
         dialog.close();
-        location.assign(localPageHref(id));
+        const link = locals.get(id);
+        if (link) link.click();
+        else location.assign(localPageHref(id));
       } catch {
         status.textContent = '无法保存页签，请检查浏览器的存储设置。';
       }

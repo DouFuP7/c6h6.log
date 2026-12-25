@@ -9,9 +9,10 @@ interface Props {
   description?: string;
   ruled?: boolean;
   pageNumber: number;
+  view?: 'home' | 'archive' | 'notes';
 }
 
-const { title, description = '写点代码，记点生活。', ruled = false, pageNumber } = Astro.props;
+const { title, description = '写点代码，记点生活。', ruled = false, pageNumber, view } = Astro.props;
 const pageTitle = title ? `${title} · 日记苯` : '日记苯 · C6H6.log';
 ---
 <!doctype html>
@@ -23,7 +24,7 @@ const pageTitle = title ? `${title} · 日记苯` : '日记苯 · C6H6.log';
     <link rel="icon" type="image/svg+xml" href="/benzene.svg" />
     <title>{pageTitle}</title>
   </head>
-  <body>
+  <body data-view={view}>
     <slot name="before-notebook" />
     <div class:list={["site", { "notebook": ruled }]}>
       <header class="site-header">

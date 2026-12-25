@@ -1,0 +1,95 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import AuthorPhoto from '@/components/AuthorPhoto.astro';
+import NotebookDate from '@/components/NotebookDate.astro';
+import PostList from '@/features/articles/PostList.astro';
+import { getPostsNewestFirst } from '@/features/articles/posts';
+import DiaryDate from '@/features/diary/DiaryDate.astro';
+import DiaryPaper from '@/features/diary/DiaryPaper.astro';
+import DiaryTools from '@/features/diary/DiaryTools.astro';
+
+interface Props {
+  view: 'home' | 'archive' | 'notes';
+}
+
+const { view } = Astro.props;
+const posts = await getPostsNewestFirst();
+const firstPage = posts.length + 3;
+const title = view === 'home' ? undefined : view === 'archive' ? '归档' : '日记';
+const pageNumber = view === 'home' ? 1 : view === 'archive' ? 2 : firstPage;
+---
+<BaseLayout ruled {view} {title} {pageNumber}>
+  <AuthorPhoto slot="before-notebook" />
+  <Fragment slot="date">
+    <NotebookDate />
+    <DiaryDate />
+  </Fragment>
+  <section class="intro home-intro">
+    <h1>写点代码，记点生活。</h1>
+    <p>你好，我是豆腐皮。这里收着我的开发笔记和日常。</p>
+  </section>
+  <section class="intro archive-intro">
+    <h1>日记归档</h1>
+  </section>
+  <PostList {posts} />
+  <DiaryPaper {firstPage} />
+  <DiaryTools slot="page-tools" />
+</BaseLayout>
+
+<style is:global>
+  body[data-view]:not([data-view="home"]) :is(.notebook-photo, .home-intro),
+  body[data-view]:not([data-view="archive"]) .archive-intro,
+  body[data-view]:not([data-view="notes"]) .diary-date,
+  body[data-view="notes"] :is([data-notebook-date], .post-list),
+  body[data-view="home"] .post-row:nth-child(n + 6) {
+    display: none;
+  }
+</style>
+
+<script>
+  import { currentPageId, localPageIndex, onPagesChanged, readLocalPages } from '@/services/localPages';
+  import { enablePageNavigation } from '@/features/bookmarks/pageNavigation';
+  import { openDiary } from '@/features/diary/editor';
+
+  const diary = document.querySelector<HTMLElement>('#diary')!;
+  const number = document.querySelector<HTMLElement>('.notebook-page-number')!;
+  const missing = document.getElementById('missing-note')!;
+  const tools = document.querySelector<HTMLElement>('.diary-tools')!;
+  let opened: string | undefined;
+  let switchPage: ReturnType<typeof openDiary>;
+
+  function refreshPage(local = false) {
+    const path = location.pathname.replace(/\/$/, '');
+    const view = path === '/notes' ? 'notes' : path === '/archive' ? 'archive' : 'home';
+    const id = currentPageId();
+    const index = localPageIndex(id);
+    const page = readLocalPages()[index];
+    // 当前页撕下后要等纸片落入垃圾桶再翻页，期间保留原纸面。
+    if (local && opened === id && !page && diary.closest('.site')?.hasAttribute('inert')) return;
+
+    document.body.dataset.view = view;
+    diary.hidden = tools.hidden = !page;
+    missing.hidden = view !== 'notes' || Boolean(page);
+    number.hidden = !missing.hidden;
+    if (opened !== page?.id) {
+      if (switchPage) switchPage(page);
+      else if (page) switchPage = openDiary(diary, page);
+      opened = page?.id;
+    }
+
+    if (view === 'home') {
+      document.title = '日记苯 · C6H6.log';
+      number.textContent = '第 1 页';
+    } else if (view === 'archive') {
+      document.title = '归档 · 日记苯';
+      number.textContent = '第 2 页';
+    } else {
+      document.title = (page?.title ?? '日记') + ' · 日记苯';
+      number.textContent = '第 ' + String(Number(diary.dataset.firstPage) + index).padStart(2, '0') + ' 页';
+    }
+  }
+
+  refreshPage();
+  onPagesChanged(refreshPage);
+  enablePageNavigation(document.querySelector<HTMLElement>('.page-content')!);
+</script>

@@ -237,22 +237,33 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     if (event.persisted && !diary.hidden) refresh();
   });
 
+  function clearPaper() {
+    ink.replaceChildren();
+    marks.replaceChildren();
+    renderPhotos([]);
+    paper = { writing: [], marks: [], photos: [] };
+  }
+
   // 翻页时复用纸面和交互监听器，只切换数据来源。
-  return function switchPage(next: LocalPage) {
+  return function switchPage(next?: LocalPage) {
     unsubscribe();
-    repository = createPaperRepository(next);
-    unsubscribe = repository.onExternalChange(refresh);
     draft.hidden = true;
     draft.textContent = '';
     row = indent = 0;
     message('');
     sheet.inert = false;
+    if (!next) {
+      cancelDrawing();
+      clearPaper();
+      delete sheet.dataset.tool;
+      return;
+    }
+    repository = createPaperRepository(next);
+    unsubscribe = repository.onExternalChange(refresh);
     try {
       refresh();
     } catch {
-      ink.replaceChildren();
-      marks.replaceChildren();
-      renderPhotos([]);
+      clearPaper();
       sheet.inert = true;
       message('无法读取本页，请检查浏览器存储设置。');
     }

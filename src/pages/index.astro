@@ -1,16 +1,4 @@
 ---
-import AuthorPhoto from '@/components/AuthorPhoto.astro';
-import PostList from '@/features/articles/PostList.astro';
-import BaseLayout from '../layouts/BaseLayout.astro';
-import { getPostsNewestFirst } from '@/features/articles/posts';
-
-const posts = (await getPostsNewestFirst()).slice(0, 5);
+import Notebook from '@/layouts/Notebook.astro';
 ---
-<BaseLayout ruled pageNumber={1}>
-  <AuthorPhoto slot="before-notebook" />
-  <section class="intro">
-    <h1>写点代码，记点生活。</h1>
-    <p>你好，我是豆腐皮。这里收着我的开发笔记和日常。</p>
-  </section>
-  <PostList posts={posts} />
-</BaseLayout>
+<Notebook view="home" />
