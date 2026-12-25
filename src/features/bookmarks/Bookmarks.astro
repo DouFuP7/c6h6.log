@@ -46,9 +46,9 @@ const bookmarks = [
   const form = document.querySelector<HTMLFormElement>('[data-new-page-form]');
   const status = document.querySelector<HTMLElement>('[data-create-status]');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  const trash = enableTrash(list);
   const builtInCount = list.childElementCount;
   const locals = new Map<string, HTMLAnchorElement>();
+  const trash = enableTrash(list, id => locals.get(id));
   const theme = getComputedStyle(document.documentElement);
   const duration = Number.parseFloat(theme.getPropertyValue('--page-turn-duration'));
   let selected: HTMLAnchorElement | undefined;
@@ -121,7 +121,7 @@ const bookmarks = [
     }
     const ids = new Set(pages.map(page => page.id));
     const before = new Map<Element, DOMRect>();
-    if (!reducedMotion.matches && locals.size > pages.length) {
+    if (!reducedMotion.matches && (locals.size > pages.length || trash.restoring)) {
       for (const item of list.children) before.set(item, item.getBoundingClientRect());
       if (addButton) before.set(addButton, addButton.getBoundingClientRect());
     }

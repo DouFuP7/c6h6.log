@@ -263,6 +263,11 @@
   background: rgb(66 48 31 / 25%);
 }
 
+.trash-dialog.is-returning::backdrop {
+  background: transparent;
+  transition: background-color 140ms ease-out;
+}
+
 .notebook-dialog form {
   display: grid;
   gap: 0.55rem;

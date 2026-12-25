@@ -1,6 +1,6 @@
 import { currentPageId, localPageHref, navigateLocalPage, preparePageChange, readLocalPages, updateLocalPage, type LocalPage } from '@/services/localPages';
 
-async function toss(label: string, start: DOMRect, bin: HTMLElement) {
+async function flyBookmark(label: string, start: DOMRect, bin: HTMLElement, direction: 'normal' | 'reverse') {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !bin.animate) return;
   const target = bin.getBoundingClientRect();
   const dx = target.left + target.width / 2 - start.left - start.width / 2;
@@ -14,20 +14,20 @@ async function toss(label: string, start: DOMRect, bin: HTMLElement) {
     width: start.width + 'px', height: start.height + 'px',
   });
   document.body.append(scrap);
-  const duration = 760;
+  const returning = direction === 'reverse';
   try {
     bin.querySelector('.bin-lid')!.animate([
       { transform: 'rotate(0)' },
       { transform: 'rotate(-55deg)', offset: .35 },
       { transform: 'rotate(-55deg)', offset: .8 },
       { transform: 'rotate(0)' },
-    ], { duration: 540, delay: 280 });
+    ], { duration: 540, delay: returning ? 0 : 280, direction });
     await scrap.animate([
       { transform: 'translate(0,0) rotate(0) scale(1)', easing: 'ease-in' },
       { transform: 'translate(12px,-6px) rotate(-12deg) scale(1)', offset: .2, easing: 'ease-out' },
       { transform: `translate(${dx * .32 - 42}px,${dy * .16 - 42}px) rotate(28deg) scale(.8)`, offset: .5, opacity: 1, easing: 'ease-in' },
       { transform: `translate(${dx}px,${dy}px) rotate(190deg) scale(.08)`, opacity: 0 },
-    ], { duration }).finished;
+    ], { duration: returning ? 620 : 760, direction }).finished;
   } finally {
     scrap.remove();
   }
@@ -60,7 +60,7 @@ async function turnToNeighbor(index: number, removedId: string) {
   }
 }
 
-export function enableTrash(list: HTMLElement) {
+export function enableTrash(list: HTMLElement, findLink: (id: string) => HTMLAnchorElement | undefined) {
   const bin = document.querySelector<HTMLButtonElement>('.bookmark-bin')!;
   const dialog = document.querySelector<HTMLDialogElement>('.trash-dialog')!;
   const items = dialog.querySelector<HTMLElement>('.trash-list')!;
@@ -79,7 +79,7 @@ export function enableTrash(list: HTMLElement) {
   </svg>`;
   let armed: HTMLAnchorElement | undefined;
   let pressing: (() => void) | undefined;
-  let busy = false;
+  let busy: 'restore' | 'remove' | undefined;
 
   function dismiss() {
     pressing?.();
@@ -92,6 +92,60 @@ export function enableTrash(list: HTMLElement) {
     armed = link;
     remove.setAttribute('aria-label', '撕下页签 ' + link.title);
     link.after(remove);
+  }
+
+  async function restorePage(page: LocalPage) {
+    if (busy || clearing) return;
+    if (!preparePageChange()) {
+      status.textContent = '请先完成当前页的书写。';
+      return;
+    }
+    busy = 'restore';
+    try {
+      updateLocalPage(page.id, item => { delete item.trashed; });
+    } catch {
+      busy = undefined;
+      status.textContent = '未保存，请重试。';
+      return;
+    }
+
+    // 目录更新会同步插入真实页签。先留出它的位置，等纸片飞回再显示。
+    const link = findLink(page.id);
+    const site = list.closest<HTMLElement>('.site')!;
+    let interrupted = false;
+    function interrupt() { interrupted = true; }
+    window.addEventListener('popstate', interrupt);
+    window.addEventListener('pagehide', interrupt);
+    site.inert = true;
+    dialog.inert = true;
+    try {
+      if (link && !matchMedia('(prefers-reduced-motion: reduce)').matches && typeof dialog.animate === 'function') {
+        link.style.visibility = 'hidden';
+        dialog.classList.add('is-returning');
+        await dialog.animate([
+          { opacity: 1, transform: 'translateY(0) scale(1)' },
+          { opacity: 0, transform: 'translateY(6px) scale(.98)' },
+        ], { duration: 140, easing: 'ease-out' }).finished;
+        dialog.close();
+        if (!interrupted && link.isConnected) {
+          const slot = link.parentElement!;
+          slot.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+          await flyBookmark(link.title, slot.getBoundingClientRect(), bin, 'reverse');
+        }
+      }
+    } catch {
+      // 动画被浏览器取消时，仍按已保存的目录完成放回。
+    } finally {
+      dialog.close();
+      dialog.classList.remove('is-returning');
+      if (link) link.style.visibility = '';
+      dialog.inert = site.inert = false;
+      window.removeEventListener('popstate', interrupt);
+      window.removeEventListener('pagehide', interrupt);
+      busy = undefined;
+    }
+    // 复用正常点击的翻页、画圈和历史记录。用户已前进或后退时不抢回页面。
+    if (!interrupted && link?.isConnected && !link.hasAttribute('aria-current')) link.click();
   }
 
   function askDiscard(targets: readonly LocalPage[]) {
@@ -128,7 +182,7 @@ export function enableTrash(list: HTMLElement) {
     const trashed = readLocalPages(true);
     bin.hidden = !trashed.length && !list.querySelector('[data-local-bookmark]');
     bin.classList.toggle('has-pages', Boolean(trashed.length));
-    if (!renderList) return;
+    if (!renderList || busy === 'restore') return;
     empty.hidden = !trashed.length;
     empty.disabled = clearing;
     empty.onclick = () => askDiscard(trashed);
@@ -143,15 +197,7 @@ export function enableTrash(list: HTMLElement) {
       restore.type = 'button';
       restore.textContent = '放回';
       restore.setAttribute('aria-label', '放回 ' + page.title);
-      restore.addEventListener('click', () => {
-        try {
-          updateLocalPage(page.id, item => { delete item.trashed; });
-          dialog.close();
-          location.assign(localPageHref(page.id));
-        } catch {
-          restore.textContent = '未保存，请重试';
-        }
-      });
+      restore.addEventListener('click', () => restorePage(page));
       const discard = document.createElement('button');
       discard.type = 'button';
       discard.textContent = page.purging ? '继续清理' : '丢掉';
@@ -190,22 +236,22 @@ export function enableTrash(list: HTMLElement) {
     if (index < 0) return;
     const site = list.closest<HTMLElement>('.site')!;
     if (id === currentId) site.inert = true;
-    busy = true;
+    busy = 'remove';
     try {
       updateLocalPage(id, page => { page.trashed = true; });
     } catch {
       site.inert = false;
-      busy = false;
+      busy = undefined;
       error.textContent = '页签未能撕下，请检查本地存储空间。';
       return;
     }
     try {
       await Promise.allSettled([
-        toss(label, rect, bin),
+        flyBookmark(label, rect, bin, 'normal'),
         id === currentId ? turnToNeighbor(index, id) : undefined,
       ]);
     } finally {
-      busy = false;
+      busy = undefined;
       site.inert = false;
       if (id === currentId && currentPageId() === id) {
         const fallback = readLocalPages()[0];
@@ -272,5 +318,5 @@ export function enableTrash(list: HTMLElement) {
     });
   }
 
-  return { bind, refresh, dismiss };
+  return { bind, refresh, dismiss, get restoring() { return busy === 'restore'; } };
 }
