@@ -16,26 +16,51 @@ function openPhotos() {
   return database;
 }
 
-export async function photoFile(id: string, action: 'read' | 'write' | 'remove', file?: Blob) {
+// 字符串键仍然只存原图，数组键与任何旧 ID 都不会冲突。
+function previewKey(id: string) {
+  return ['preview', id];
+}
+
+export async function readPhoto(id: string, preview = false) {
   const db = await openPhotos();
   return new Promise<Blob | undefined>((resolve, reject) => {
-    const transaction = db.transaction('photos', action === 'read' ? 'readonly' : 'readwrite');
-    const store = transaction.objectStore('photos');
-    const request = action === 'read' ? store.get(id)
-      : action === 'remove' ? store.delete(id) : store.put(file, id);
-    transaction.oncomplete = () => resolve(action === 'read' ? request.result : undefined);
+    const store = db.transaction('photos').objectStore('photos');
+    const request = store.get(preview ? previewKey(id) : id);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function writePhotos(change: (store: IDBObjectStore) => void) {
+  const db = await openPhotos();
+  return new Promise<void>((resolve, reject) => {
+    const transaction = db.transaction('photos', 'readwrite');
+    transaction.oncomplete = () => resolve();
     transaction.onabort = () => reject(transaction.error);
+    change(transaction.objectStore('photos'));
+  });
+}
+
+export function saveOriginal(id: string, file: Blob) {
+  return writePhotos(store => store.put(file, id));
+}
+
+export function cachePreview(id: string, preview: Blob) {
+  return writePhotos(store => {
+    // 生成缩略图期间可能已取下照片，在同一事务里确认原图还在。
+    const source = store.getKey(id);
+    source.onsuccess = () => {
+      if (source.result !== undefined) store.put(preview, previewKey(id));
+    };
   });
 }
 
 export async function discardPhotos(ids: Set<string>) {
   if (!ids.size) return;
-  const db = await openPhotos();
-  return new Promise<void>((resolve, reject) => {
-    const transaction = db.transaction('photos', 'readwrite');
-    const store = transaction.objectStore('photos');
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
-    for (const id of ids) store.delete(id);
+  await writePhotos(store => {
+    for (const id of ids) {
+      store.delete(id);
+      store.delete(previewKey(id));
+    }
   });
 }

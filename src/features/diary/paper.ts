@@ -54,3 +54,32 @@ export function fitPhoto(photo: Photo) {
   photo.x = clamp(photo.x, margin, paperWidth - margin);
   photo.y = Math.max(photo.y, 16 + photo.width * rotatedHeight / 2);
 }
+
+// 已落笔的点列不会原地改写。缓存包围盒，只切分橡皮附近的笔画。
+const bounds = new WeakMap<Point[], { left: number; top: number; right: number; bottom: number }>();
+
+export function strokeBounds(stroke: Point[]) {
+  let box = bounds.get(stroke);
+  if (!box) {
+    box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    for (const point of stroke) {
+      box.left = Math.min(box.left, point.x);
+      box.right = Math.max(box.right, point.x);
+      box.top = Math.min(box.top, point.y);
+      box.bottom = Math.max(box.bottom, point.y);
+    }
+    bounds.set(stroke, box);
+  }
+  return box;
+}
+
+// 只有同向共线的中间点能无损省略，折返和首点笔宽必须保留。
+export function extendsLine(points: InkPoint[], next: Point) {
+  if (points.length < 2) return false;
+  const a = points[points.length - 2];
+  const b = points[points.length - 1];
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  return dx * (next.y - b.y) === dy * (next.x - b.x)
+    && dx * (next.x - b.x) + dy * (next.y - b.y) > 0;
+}

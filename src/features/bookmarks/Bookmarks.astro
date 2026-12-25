@@ -37,7 +37,7 @@ const bookmarks = [
 
 <script>
   import { annotate } from 'rough-notation';
-  import { createLocalPage, currentPageId, localPageHref, onPagesChanged, readLocalPages } from '@/services/localPages';
+  import { createLocalPage, currentPageId, localPageHref, localPageIndex, onPagesChanged, readLocalPages } from '@/services/localPages';
   import { enableTrash } from './trash';
 
   const list = document.querySelector<HTMLElement>('[data-bookmark-list]')!;
@@ -54,6 +54,9 @@ const bookmarks = [
   let selected: HTMLAnchorElement | undefined;
   let circle: ReturnType<typeof annotate> | undefined;
   let frame = 0;
+  let lastPages: ReturnType<typeof readLocalPages> | undefined;
+  let links: HTMLAnchorElement[] = [];
+  let active = -1;
 
   function drawSelection() {
     cancelAnimationFrame(frame);
@@ -76,9 +79,46 @@ const bookmarks = [
     });
   }
 
+  function updateSelection(index: number) {
+    if (selected !== links[index]) {
+      selected = links[index];
+      const item = selected?.parentElement;
+      if (item && (item.offsetTop < list.scrollTop ||
+          item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight)) {
+        list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
+      }
+      drawSelection();
+    }
+    active = index;
+  }
+
   function refreshBookmarks() {
     const pages = readLocalPages();
     const id = currentPageId();
+    const previous = lastPages;
+    lastPages = pages;
+    // 选日期或清理垃圾桶不会改变右侧页签。普通切页连目录比较也可以跳过。
+    if (previous === pages || (previous && previous.length === pages.length &&
+        pages.every((page, i) => page.id === previous[i].id && page.title === previous[i].title))) {
+      if (previous !== pages) trash.refresh();
+      const next = localPageIndex(id);
+      const index = next < 0 ? -1 : builtInCount + next;
+      if (index === active || (!id && active < builtInCount)) return;
+      trash.dismiss();
+      selected?.removeAttribute('aria-current');
+      links[index]?.setAttribute('aria-current', 'page');
+      // 距离达到六格后深浅不再变化。只复位离开范围的项，再设置新区间。
+      const from = Math.max(0, active);
+      const to = Math.max(0, index);
+      for (let i = Math.max(0, from - 5); i <= from + 5 && i < links.length; i++) {
+        if (Math.abs(i - to) >= 6) links[i].style.setProperty('--bookmark-depth', '6');
+      }
+      for (let i = Math.max(0, to - 5); i <= to + 5 && i < links.length; i++) {
+        links[i].style.setProperty('--bookmark-depth', String(Math.abs(i - to)));
+      }
+      updateSelection(index);
+      return;
+    }
     const ids = new Set(pages.map(page => page.id));
     const before = new Map<Element, DOMRect>();
     if (!reducedMotion.matches && locals.size > pages.length) {
@@ -118,7 +158,7 @@ const bookmarks = [
     });
 
     trash.refresh();
-    const links = Array.from(list.querySelectorAll('a'));
+    links = Array.from(list.querySelectorAll('a'));
     list.style.setProperty('--intervals', String(links.length - 1));
     const index = links.findIndex(link => link.hasAttribute('aria-current'));
     links.forEach((link, i) => {
@@ -127,15 +167,7 @@ const bookmarks = [
       link.style.setProperty('--bookmark-depth', String(Math.min(6, distance)));
     });
 
-    if (selected !== links[index]) {
-      selected = links[index];
-      const item = selected?.parentElement;
-      if (item && (item.offsetTop < list.scrollTop ||
-          item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight)) {
-        list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
-      }
-      drawSelection();
-    }
+    updateSelection(index);
 
     // 只让位置发生变化的旧页签滑到新位置，保留原来的选中圈与滚动位置。
     for (const [item, rect] of before) {

@@ -1,6 +1,7 @@
-import { clamp, paperPoint, paperWidth } from './paper';
+import { clamp, extendsLine, paperPoint, paperWidth } from './paper';
 import { enableToolSizes } from './toolSizes';
-import type { InkPoint, Paper, Point } from './paper';
+import type { PaperChange } from './paperRepository';
+import type { InkPoint, Point } from './paper';
 import { eraseAlong } from './eraser';
 
 interface DrawingOptions {
@@ -11,7 +12,7 @@ interface DrawingOptions {
   drawMark: (points: InkPoint[]) => SVGPolylineElement;
   getMarks: () => InkPoint[][];
   renderMarks: (strokes: InkPoint[][]) => void;
-  save: (change: (next: Paper) => void) => boolean;
+  save: (change: PaperChange) => boolean;
   fitSheet: () => void;
 }
 
@@ -98,9 +99,15 @@ export function enableDrawing(options: DrawingOptions) {
       open(event.clientX, event.clientY);
     }, 1000);
 
+    let pendingFrame = 0;
+    function flushEraser() {
+      pendingFrame = 0;
+      renderMarks(strokes);
+    }
+
     function erase(point: Point) {
       const next = eraseAlong(strokes, last, point, sizes.eraser / 2);
-      if (next !== strokes) renderMarks(next);
+      if (next !== strokes && !pendingFrame) pendingFrame = requestAnimationFrame(flushEraser);
       strokes = next;
       last = point;
     }
@@ -135,18 +142,27 @@ export function enableDrawing(options: DrawingOptions) {
       const point = paperPoint(sheet, e);
       point.x = clamp(point.x, 0, paperWidth);
       point.y = clamp(point.y, 0, sheet.clientHeight);
-      if (tool === 'eraser') return erase(point);
+      if (tool === 'eraser') {
+        if (point.x !== last.x || point.y !== last.y) erase(point);
+        return;
+      }
       if (Math.hypot(point.x - last.x, point.y - last.y) < 2) return;
       last = point;
-      points.push(point);
       const vertex = marks.createSVGPoint();
       vertex.x = point.x;
       vertex.y = point.y;
-      preview!.points.appendItem(vertex);
+      if (extendsLine(points, point)) {
+        points[points.length - 1] = point;
+        preview!.points.replaceItem(vertex, points.length - 1);
+      } else {
+        points.push(point);
+        preview!.points.appendItem(vertex);
+      }
     }
 
     function cleanup() {
       clearTimeout(timer);
+      cancelAnimationFrame(pendingFrame);
       hold.hidden = true;
       aimed?.classList.remove('aimed');
       sheet.removeEventListener('pointermove', move);
@@ -167,15 +183,19 @@ export function enableDrawing(options: DrawingOptions) {
       if (e.pointerId !== event.pointerId) return;
       move(e);
       if (!cancelGesture) return;
+      if (!choosing && !dragging && tool === 'eraser') erase(start);
       cleanup();
       if (choosing) {
         if (aimed) select(aimed.dataset.tool);
         return;
       }
       if (tool === 'eraser') {
-        if (!dragging) erase(start);
         if (strokes === initial) return;
-        if (!save(next => { next.marks = strokes; })) renderMarks(getMarks());
+        if (!save(current => {
+          if (current.marks !== initial) throw new Error('纸面已更新');
+          return { marks: strokes };
+        })) renderMarks(getMarks());
+        else if (pendingFrame) flushEraser();
       } else {
         if (!dragging && tool === 'write') return startWriting(start);
         if (points.length === 1) {
@@ -183,7 +203,7 @@ export function enableDrawing(options: DrawingOptions) {
           preview?.remove();
           preview = drawMark(points);
         }
-        if (!save(next => next.marks.push(points))) preview?.remove();
+        if (!save(current => ({ marks: [...current.marks, points] }))) preview?.remove();
       }
       fitSheet();
     }

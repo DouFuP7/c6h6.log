@@ -1,11 +1,13 @@
 import { clamp, paperPoint, paperWidth, fitPhoto } from './paper';
-import type { Paper, Photo, Point } from './paper';
-import { photoFile } from './photoRepository';
+import type { Photo, Point } from './paper';
+import type { PaperChange } from './paperRepository';
+import { discardPhotos, saveOriginal } from './photoRepository';
+import { createPhotoLoader, makePreview } from './photoPreview';
 
 interface PhotoOptions {
   sheet: HTMLElement;
   tools: HTMLElement;
-  save: (change: (paper: Paper) => void) => boolean;
+  save: (change: PaperChange) => boolean;
   message: (text: string) => void;
   fitSheet: () => void;
   commit: () => boolean;
@@ -22,18 +24,19 @@ function position(frame: HTMLElement, photo: Photo) {
 export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: PhotoOptions) {
   const layer = sheet.querySelector<HTMLElement>('.diary-photos')!;
   const picker = tools.querySelector<HTMLInputElement>('input')!;
-  const frames = new Map<string, HTMLElement>();
+  const loader = createPhotoLoader(message);
+  const frames = new Map<string, { frame: HTMLElement; update: (next: Photo) => void }>();
   let revision = 0;
 
   function detach(id: string) {
-    const frame = frames.get(id);
-    const src = frame?.querySelector('img')?.src;
-    if (src) URL.revokeObjectURL(src);
-    frame?.remove();
+    const frame = frames.get(id)?.frame;
+    if (!frame) return;
+    loader.release(frame.querySelector('img')!);
+    frame.remove();
     frames.delete(id);
   }
 
-  function attach(photo: Photo, file: Blob) {
+  function attach(photo: Photo, file?: Blob, preview?: Blob | null) {
     const frame = document.createElement('div');
     frame.className = 'pinned-photo';
     frame.tabIndex = 0;
@@ -44,16 +47,27 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
       <button type="button" class="photo-scale" aria-label="缩放照片" title="拖动缩放，点击放大">⤡</button>
       <button type="button" class="photo-remove" aria-label="移除照片" title="移除照片">×</button>
     `;
-    frame.querySelector('img')!.src = URL.createObjectURL(file);
-    frames.set(photo.id, frame);
+    function update(next: Photo) {
+      photo = next;
+      position(frame, photo);
+    }
+    frames.set(photo.id, { frame, update });
     position(frame, photo);
     layer.append(frame);
+    const image = frame.querySelector('img')!;
+    if (!file) {
+      frame.style.visibility = 'hidden';
+      image.addEventListener('load', () => { frame.style.visibility = ''; }, { once: true });
+    }
+    loader.observe(image, photo.id, file, preview);
 
     function persist(next: Photo) {
       const saved = save(paper => {
         const index = paper.photos.findIndex(item => item.id === photo.id);
         if (index < 0) throw new Error('照片已移除');
-        paper.photos[index] = next;
+        const photos = paper.photos.slice();
+        photos[index] = next;
+        return { photos };
       });
       if (saved) photo = next;
       position(frame, photo);
@@ -62,10 +76,10 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
 
     frame.querySelector('.photo-remove')!.addEventListener('click', () => {
       if (!window.confirm('从这页取下照片？')) return;
-      if (!save(next => { next.photos = next.photos.filter(item => item.id !== photo.id); })) return;
+      if (!save(({ photos }) => ({ photos: photos.filter(item => item.id !== photo.id) }))) return;
       detach(photo.id);
       fitSheet();
-      photoFile(photo.id, 'remove').catch(() => message('照片已取下，未能清理本地原图。'));
+      discardPhotos(new Set([photo.id])).catch(() => message('照片已取下，未能清理本地原图。'));
     });
 
     frame.addEventListener('pointerdown', event => {
@@ -174,14 +188,14 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
           x: at.x + index * 32, y: at.y + index * 34, angle: index % 2 ? 3 : -3,
         };
         fitPhoto(photo);
-        await photoFile(id, 'write', file);
-        if (started !== revision || !save(next => next.photos.push(photo))) {
-          await photoFile(id, 'remove');
+        const [preview] = await Promise.all([makePreview(file, image), saveOriginal(id, file)]);
+        if (started !== revision || !save(({ photos }) => ({ photos: [...photos, photo] }))) {
+          await discardPhotos(new Set([id]));
           return;
         }
-        attach(photo, file);
+        attach(photo, file, preview);
         fitSheet();
-        frames.get(id)?.focus({ preventScroll: true });
+        frames.get(id)?.frame.focus({ preventScroll: true });
         message('拖动照片移动 · 右上角旋转 · 右下角缩放');
       } catch {
         if (started === revision) message('照片未能钉上，请检查图片格式和本地存储空间。');
@@ -230,16 +244,15 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
   });
 
   return function renderPhotos(photos: Photo[]) {
-    const current = ++revision;
-    for (const id of frames.keys()) detach(id);
+    revision++;
+    const ids = new Set(photos.map(photo => photo.id));
+    for (const id of frames.keys()) {
+      if (!ids.has(id)) detach(id);
+    }
     for (const photo of photos) {
-      photoFile(photo.id, 'read').then(file => {
-        if (revision !== current) return;
-        if (file) attach(photo, file);
-        else message('部分照片的原图在本地已找不到。');
-      }).catch(() => {
-        if (revision === current) message('无法读取本地照片。');
-      });
+      const current = frames.get(photo.id);
+      if (current) current.update(photo);
+      else attach(photo);
     }
   };
 }

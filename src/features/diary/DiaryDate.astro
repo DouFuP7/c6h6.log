@@ -21,7 +21,7 @@ import NotebookDate from '@/components/NotebookDate.astro';
 </div>
 
 <script>
-  import { currentPageId, onPagesChanged, readLocalPages, updateLocalPage } from '@/services/localPages';
+  import { currentPageId, localPageIndex, onPagesChanged, readLocalPages, updateLocalPage } from '@/services/localPages';
   import { dateKey, displayDate } from '@/services/notebookDate';
 
   const root = document.querySelector<HTMLElement>('.diary-date')!;
@@ -42,7 +42,7 @@ import NotebookDate from '@/components/NotebookDate.astro';
 
   function refresh(local = false) {
     const id = currentPageId();
-    const page = readLocalPages().find(item => item.id === id);
+    const page = readLocalPages()[localPageIndex(id)];
     if (!page && local && root.closest('.site')?.hasAttribute('inert')) return;
     trigger.disabled = !page;
     selected = page?.date ? new Date(page.date + 'T12:00:00') : new Date();

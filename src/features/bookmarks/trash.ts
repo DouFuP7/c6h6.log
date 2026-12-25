@@ -67,7 +67,7 @@ export function enableTrash(list: HTMLElement) {
   const empty = dialog.querySelector<HTMLButtonElement>('.empty-trash')!;
   const status = dialog.querySelector<HTMLElement>('[role=status]')!;
   const confirm = document.querySelector<HTMLDialogElement>('.discard-dialog')!;
-  let pending: LocalPage[] = [];
+  let pending: readonly LocalPage[] = [];
   let clearing = false;
   const error = document.querySelector<HTMLElement>('.trash-error')!;
   const remove = document.createElement('button');
@@ -94,7 +94,7 @@ export function enableTrash(list: HTMLElement) {
     link.after(remove);
   }
 
-  function askDiscard(targets: LocalPage[]) {
+  function askDiscard(targets: readonly LocalPage[]) {
     if (!targets.length || clearing) return;
     pending = targets;
     const scope = targets.length === 1 ? '「' + targets[0].title + '」' : '垃圾桶中的 ' + targets.length + ' 页';
@@ -123,14 +123,16 @@ export function enableTrash(list: HTMLElement) {
     }
   });
 
-  function refresh() {
+  function refresh(renderList = dialog.open) {
     dismiss();
     const trashed = readLocalPages(true);
     bin.hidden = !trashed.length && !list.querySelector('[data-local-bookmark]');
     bin.classList.toggle('has-pages', Boolean(trashed.length));
+    if (!renderList) return;
     empty.hidden = !trashed.length;
     empty.disabled = clearing;
     empty.onclick = () => askDiscard(trashed);
+
     items.replaceChildren();
     if (!trashed.length) items.textContent = '还没有撕下的页签。';
     for (const page of trashed) {
@@ -161,9 +163,15 @@ export function enableTrash(list: HTMLElement) {
     }
   }
 
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    empty.onclick = null;
+    items.replaceChildren();
+  });
   bin.addEventListener('click', () => {
     if (busy) return;
     if (!clearing) status.textContent = '';
+    refresh(true);
     dialog.showModal();
   });
 
@@ -264,5 +272,5 @@ export function enableTrash(list: HTMLElement) {
     });
   }
 
-  return { bind, refresh };
+  return { bind, refresh, dismiss };
 }

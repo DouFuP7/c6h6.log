@@ -1,4 +1,4 @@
-import { currentPageId, navigateLocalPage, preparePageChange, readLocalPages, refreshLocalPage } from '@/services/localPages';
+import { currentPageId, navigateLocalPage, preparePageChange, localPageIndex, refreshLocalPage } from '@/services/localPages';
 
 export function enablePageNavigation(diary: HTMLElement, openedPage: () => string | undefined) {
   const content = diary.closest<HTMLElement>('.page-content')!;
@@ -14,7 +14,7 @@ export function enablePageNavigation(diary: HTMLElement, openedPage: () => strin
       position = targetPosition;
       return;
     }
-    if (mode === 'push' && !readLocalPages().some(page => page.id === id)) return;
+    if (mode === 'push' && localPageIndex(id, true) < 0) return;
     if (!preparePageChange()) {
       // popstate 触发时地址已变化。退回原历史条目，保留未落笔的草稿。
       if (mode === 'pop' && position !== targetPosition) history.go(position - targetPosition);

@@ -19,16 +19,16 @@ Astro 在构建时从 Markdown 生成公开页面。浏览器负责日期、书�
 
 - `layouts/BaseLayout.astro` 组装页头、日期、页签、正文与页码。首页照片通过 `before-notebook` 插槽放到纸面外，照片工具通过 `page-tools` 进入页脚。日记路由通过 `date` 插槽挂载 DiaryDate，其余页面沿用当天日期。
 - `features/articles/` 负责读取文章、排序、列表和文章样式。首页和归档共享列表。文章字段在 `content.config.ts` 声明，正文位于 `content/posts/`。
-- `features/bookmarks/` 负责书签、当前页标记与新建页签对话框。trash.ts 管理撕下、投掷、放回与丢弃确认。彻底删除时按需加载 features/diary/discard.ts。它和日记页共用 `services/localPages.ts` 读取页签、生成地址。
+- `features/bookmarks/` 负责书签、当前页标记与新建页签对话框。trash.ts 管理撕下、投掷、放回与丢弃确认。打开垃圾桶时才生成列表，关闭时释放列表节点。彻底删除时按需加载 features/diary/discard.ts。书签、日历和编辑器共用 `services/localPages.ts` 的目录快照和 ID 索引。跨窗口目录变化或从浏览器往返缓存恢复时使快照失效。普通切页只更新新旧选中项及附近页签的深浅。
 - `features/diary/` 管理私人日记。每次只挂载一个 DiaryPaper，配一个 DiaryTools。两者通过当前文档中的纸面、页码和工具栏元素协作。多实例场景需先收窄选择器和全局事件的作用范围。
 - `components/` 存放日期、作者照片和返回首页等独立组件。`styles/` 存放公共布局、设计变量与翻页动画。模块 CSS 按入口加载，普通 CSS 选择器仍对整页生效。
 
 ## 日记如何落笔
 
 1. DiaryPaper 读取地址里的 page，在页签列表中找到记录，再调用 editor.ts 的 openDiary。pageNavigation.ts 只在日记路由接管自定义页签的普通点击。切页前通过 preparePageChange 尝试落笔。点击使用 pushState 新增历史条目，撕下当前页使用 replaceState 替换原条目，前进和后退通过 popstate 读取当前地址。三者同步更新选中页签、日期、页码与标题。编辑器沿用现有监听器，换绑纸面仓库和跨窗口监听，旧页尚未完成的照片读取或写入不会落到新页。
-2. drawing.ts 管理点击、划线和长按选择工具，eraser.ts 根据橡皮经过的圆形区域切分线段。editor.ts 管理输入法、草稿、落笔以及纸面高度。paper.ts 提供坐标换算、照片边界计算和数据类型。
-3. 落笔、结束划线或擦除时，paperRepository.ts 重新读取本页，应用改动，同步写回。其他同源窗口通过 storage 事件刷新。多个窗口同时写入仍可能互相覆盖。
-4. photos.ts 负责拖入、解码、移动和变换。photoRepository.ts 先写原图，纸面随后记录照片 ID 和位置。两次写入跨存储，无法保证原子性。移动照片只更新纸面。
+2. drawing.ts 管理点击、划线和长按选择工具，eraser.ts 按拖动范围筛选笔迹，再用橡皮经过的圆形区域切分线段。editor.ts 管理输入法、草稿、落笔以及纸面高度。橡皮预览按动画帧合并，未修改的点列复用 SVG 节点。paper.ts 提供坐标换算、照片边界计算和笔迹包围盒。已保存的数组和点列按只读处理，改动时换用新数组，避免纸面高度和包围盒缓存失效。
+3. 落笔、结束划线或擦除时，paperRepository.ts 核对本地目录和纸面原文。原文未变时复用当前页的解析结果，只在内容改变时同步写回，写入成功后才替换快照。其他同源窗口通过 storage 事件刷新。若擦除期间读到新的纸面快照，放弃这次擦除。跨窗口读写仍非原子操作。
+4. photos.ts 负责拖入、移动和变换。photoRepository.ts 先写原图，纸面随后记录照片 ID 和位置。两次写入跨存储，无法保证原子性。移动照片只更新纸面。photoPreview.ts 在照片接近可视区域时读取预览，缺失时排队解码原图。预览长边为 1024 像素，放大到需要更高分辨率时再取原图。切页或取下照片时释放不用的对象 URL。
 
 ## 本地数据契约
 
@@ -36,7 +36,9 @@ Astro 在构建时从 Markdown 生成公开页面。浏览器负责日期、书�
 | --- | --- |
 | localStorage 的 `c6h6.log:notebook-pages` | 有序数组，每项含 id、title、body。body 保留旧表单的正文。可选 date 为本地年月日 YYYY-MM-DD，trashed 为 true 表示已撕下 |
 | localStorage 的 `c6h6.log:paper:<id>` | writing 为文字段落数组，记录 row、x、text。marks 为多条轨迹，每条由 x、y 点组成，首点可带线宽 size。photos 记录 id、中心 x/y、width、高宽比 ratio、旋转角度 angle |
-| IndexedDB 的 `c6h6.log:photos` | 数据库版本 1，photos 对象仓库以照片 ID 为键，值为图片 Blob |
+| IndexedDB 的 `c6h6.log:photos` | 数据库版本 1，photos 对象仓库以照片 ID 为键保存原图 Blob，可选的缩略图用数组键 `['preview', id]` 单独保存 |
+
+缩略图是可丢弃的展示缓存。原图键、数据库版本、纸面结构和坐标不变。旧照片首次展示时按需生成，跳过小图和可能含动画的图片。生成或缓存失败时仍能从原图显示，取下或彻底删除原图时同一事务删除缩略图。旧版本仍可按原 ID 读取原图。只对新笔迹合并同向共线的中间点，保留首末点、折返、笔宽和单点落墨。已有日记无需批量改写。
 
 没有独立纸面记录时，把旧 body 作为首行墨迹。首次成功写入后优先读取纸面。不要在渲染时重复合并旧正文。
 

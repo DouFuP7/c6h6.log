@@ -1,7 +1,7 @@
 import type { LocalPage } from '@/services/localPages';
-import { clamp, lineHeight, paperWidth } from './paper';
+import { clamp, lineHeight, paperWidth, strokeBounds } from './paper';
 import type { InkPoint, Paper, Point, Writing } from './paper';
-import { createPaperRepository } from './paperRepository';
+import { createPaperRepository, type PaperChange } from './paperRepository';
 import { enableDrawing } from './drawing';
 import { enablePhotos } from './photos';
 
@@ -26,7 +26,7 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     return;
   }
 
-  function save(change: (next: Paper) => void) {
+  function save(change: PaperChange) {
     try {
       paper = repository.update(change);
       message('');
@@ -37,14 +37,24 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     }
   }
 
+  // 输入草稿会频繁触发布局。已保存的照片和笔迹仅在数组更换后重新计算高度。
+  const bottoms = new WeakMap<object, number>();
+  function bottom<T>(items: T[], measure: (item: T) => number) {
+    let value = bottoms.get(items);
+    if (value === undefined) {
+      value = items.reduce((max, item) => Math.max(max, measure(item)), 0);
+      bottoms.set(items, value);
+    }
+    return value;
+  }
+
   function fitSheet() {
     const scale = diary.clientWidth / paperWidth;
     if (!scale) return;
     const lastWriting = Math.max(ink.scrollHeight, draft.hidden ? 0 : draft.offsetTop + draft.offsetHeight);
-    const lastPhoto = paper.photos.reduce((bottom, photo) =>
-      Math.max(bottom, photo.y + Math.hypot(photo.width, photo.width * photo.ratio) / 2), 0);
-    const lastMark = paper.marks.reduce((bottom, points) =>
-      points.reduce((max, point) => Math.max(max, point.y), bottom), 0);
+    const lastPhoto = bottom(paper.photos, photo =>
+      photo.y + Math.hypot(photo.width, photo.width * photo.ratio) / 2);
+    const lastMark = bottom(paper.marks, points => strokeBounds(points).bottom);
     const rows = Math.ceil(Math.max(lastWriting, lastPhoto, lastMark) / lineHeight);
     diary.style.minHeight = (rows + 1) * lineHeight * scale + 'px';
     sheet.style.height = diary.clientHeight / scale + 'px';
@@ -69,23 +79,43 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     ink.append(line);
   }
 
-  function drawMark(points: InkPoint[]) {
+  const paths = new WeakMap<InkPoint[], SVGPolylineElement>();
+  function drawMark(points: InkPoint[], before: Element | null = null) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
     path.setAttribute('points', points.map(point => point.x + ',' + point.y).join(' '));
     if (points[0]?.size) path.setAttribute('stroke-width', String(points[0].size));
-    marks.append(path);
+    paths.set(points, path);
+    marks.insertBefore(path, before);
     return path;
   }
 
   function renderMarks(strokes: InkPoint[][]) {
-    marks.replaceChildren();
-    strokes.forEach(drawMark);
+    // 擦除只会切分或移除笔迹，未变化的点列保持原顺序和 SVG 节点。
+    let cursor = marks.firstElementChild;
+    function removeUntil(end: Element | null) {
+      while (cursor && cursor !== end) {
+        const obsolete = cursor;
+        cursor = cursor.nextElementSibling;
+        obsolete.remove();
+      }
+    }
+    for (const stroke of strokes) {
+      const path = paths.get(stroke);
+      if (path?.parentNode !== marks) {
+        drawMark(stroke, cursor);
+        continue;
+      }
+      removeUntil(path);
+      cursor = path.nextElementSibling;
+    }
+    removeUntil(null);
   }
 
   function renderInk() {
     ink.replaceChildren();
+    marks.replaceChildren();
     paper.writing.forEach(write);
-    renderMarks(paper.marks);
+    for (const stroke of paper.marks) drawMark(stroke);
     fitSheet();
   }
   renderInk();
@@ -100,7 +130,7 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     const text = draft.innerText.replace(/\r/g, '');
     if (text.trim()) {
       const entry = { row, x: indent, text };
-      if (!save(next => next.writing.push(entry))) {
+      if (!save(({ writing }) => ({ writing: [...writing, entry] }))) {
         draft.focus({ preventScroll: true });
         return false;
       }
@@ -119,8 +149,11 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     // 点到已有字迹时从它后面续写，原文始终不可编辑。
     const bounds = sheet.getBoundingClientRect();
     const scale = bounds.width / paperWidth;
+    const range = document.createRange();
     for (const line of ink.children) {
-      const range = document.createRange();
+      // 只有覆盖当前行的段落才需要测量每行文字的边界。
+      const y = (row + 0.5) * lineHeight;
+      if (line instanceof HTMLElement && (line.offsetTop > y || line.offsetTop + line.offsetHeight <= y)) continue;
       range.selectNodeContents(line);
       for (const rect of range.getClientRects()) {
         const middle = (row + 0.5) * lineHeight * scale + bounds.top;

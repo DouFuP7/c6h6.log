@@ -1,29 +1,17 @@
-import type { InkPoint, Point } from './paper';
-
-// 已落笔的点列不会原地改写。缓存包围盒，只切分橡皮附近的笔画。
-const bounds = new WeakMap<Point[], { left: number; top: number; right: number; bottom: number }>();
-
-function nearby(stroke: Point[], center: Point, radius: number) {
-  let box = bounds.get(stroke);
-  if (!box) {
-    box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-    for (const point of stroke) {
-      box.left = Math.min(box.left, point.x);
-      box.right = Math.max(box.right, point.x);
-      box.top = Math.min(box.top, point.y);
-      box.bottom = Math.max(box.bottom, point.y);
-    }
-    bounds.set(stroke, box);
-  }
-  return center.x >= box.left - radius && center.x <= box.right + radius
-    && center.y >= box.top - radius && center.y <= box.bottom + radius;
-}
+import { strokeBounds, type InkPoint, type Point } from './paper';
 
 // 每段线与橡皮圆相交时保留两侧，稀疏的旧轨迹也能从中间擦开。
 function cutStroke(stroke: InkPoint[], center: Point, radius: number): InkPoint[][] {
   const pieces: InkPoint[][] = [];
-  let piece: InkPoint[] = [];
-  let changed = false;
+  let start = 0;
+  let entry: InkPoint | undefined;
+
+  function keep(end: number, exit?: InkPoint) {
+    const piece = stroke.slice(start, end);
+    if (entry) piece.unshift(entry);
+    if (exit) piece.push(exit);
+    if (piece.length > 1) pieces.push(piece);
+  }
   for (let i = 1; i < stroke.length; i++) {
     const a = stroke[i - 1];
     const b = stroke[i];
@@ -35,19 +23,15 @@ function cutStroke(stroke: InkPoint[], center: Point, radius: number): InkPoint[
     const t = length2 ? (x * dx + y * dy) / length2 : 0;
     const remaining = radius ** 2 - (x - t * dx) ** 2 - (y - t * dy) ** 2;
     const span = length2 ? Math.sqrt(Math.max(0, remaining) / length2) : 1;
-    if (!piece.length) piece.push(a);
-    if (remaining <= 0 || t + span <= 0 || t - span >= 1) {
-      piece.push(b);
-      continue;
-    }
-    changed = true;
+    if (remaining <= 0 || t + span <= 0 || t - span >= 1) continue;
     const edge = (u: number) => ({ x: a.x + dx * u, y: a.y + dy * u });
-    if (t - span > 0) piece.push(edge(t - span));
-    if (piece.length > 1) pieces.push(piece);
-    piece = t + span < 1 ? [edge(t + span), b] : [];
+    if (t - span > 0) keep(i, edge(t - span));
+    else if (i - start > 1 || entry) keep(i);
+    start = i;
+    entry = t + span < 1 ? edge(t + span) : undefined;
   }
-  if (!changed) return [stroke];
-  if (piece.length > 1) pieces.push(piece);
+  if (!start) return [stroke];
+  keep(stroke.length);
   const size = stroke[0].size;
   if (size) {
     for (const part of pieces) part[0] = { ...part[0], size };
@@ -59,14 +43,32 @@ export function eraseAlong(marks: InkPoint[][], from: Point, to: Point, radius: 
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (radius / 2)));
-  for (let i = 1; i <= steps; i++) {
-    const center = { x: from.x + dx * i / steps, y: from.y + dy * i / steps };
-    const next = marks.flatMap(stroke => {
-      // 切口两端有圆头，补偿半个笔宽，避免粗笔迹在小橡皮下重新接上。
-      const reach = radius + (stroke[0]?.size ?? 1.8) / 2;
-      return nearby(stroke, center, reach) ? cutStroke(stroke, center, reach) : [stroke];
-    });
-    if (next.length !== marks.length || next.some((stroke, index) => stroke !== marks[index])) marks = next;
+  const left = Math.min(from.x, to.x);
+  const right = Math.max(from.x, to.x);
+  const top = Math.min(from.y, to.y);
+  const bottom = Math.max(from.y, to.y);
+  // 每条笔迹只做一次拖动范围筛选，未命中时复用原数组。
+  let result: InkPoint[][] | undefined;
+  for (let index = 0; index < marks.length; index++) {
+    const stroke = marks[index];
+    const box = strokeBounds(stroke);
+    const reach = radius + (stroke[0]?.size ?? 1.8) / 2;
+    if (right < box.left - reach || left > box.right + reach
+      || bottom < box.top - reach || top > box.bottom + reach) {
+      result?.push(stroke);
+      continue;
+    }
+    let pieces = [stroke];
+    for (let i = 1; i <= steps && pieces.length; i++) {
+      const center = { x: from.x + dx * i / steps, y: from.y + dy * i / steps };
+      if (center.x < box.left - reach || center.x > box.right + reach
+        || center.y < box.top - reach || center.y > box.bottom + reach) continue;
+      pieces = pieces.length === 1
+        ? cutStroke(pieces[0], center, reach)
+        : pieces.flatMap(piece => cutStroke(piece, center, reach));
+    }
+    if (!result && pieces[0] !== stroke) result = marks.slice(0, index);
+    if (result) for (const piece of pieces) result.push(piece);
   }
-  return marks;
+  return result ?? marks;
 }
