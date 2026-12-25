@@ -1,4 +1,7 @@
 ---
+interface Props { live?: boolean }
+
+const { live = true } = Astro.props;
 const today = new Date();
 const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
@@ -8,28 +11,16 @@ const dateFormat = new Intl.DateTimeFormat('zh-CN', {
   timeZone: 'UTC',
 });
 ---
-<time class="notebook-date" datetime={today.toISOString().slice(0, 10)} data-notebook-date>
+<time class="notebook-date" datetime={today.toISOString().slice(0, 10)} data-notebook-date={live || undefined}>
   {dateFormat.format(today)}
 </time>
 
 <script>
+  import { displayDate } from '@/services/notebookDate';
+
   const date = document.querySelector<HTMLTimeElement>('[data-notebook-date]');
-  const dateFormat = new Intl.DateTimeFormat('zh-CN', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'long',
-  });
-
   function updateDate() {
-    if (!date) return;
-
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    date.dateTime = `${year}-${month}-${day}`;
-    date.textContent = dateFormat.format(now);
+    if (date) displayDate(date, new Date());
   }
 
   updateDate();

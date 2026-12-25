@@ -7,6 +7,10 @@ export interface Point {
   y: number;
 }
 
+export interface InkPoint extends Point {
+  size?: number;
+}
+
 export interface Writing {
   x: number;
   row: number;
@@ -22,7 +26,7 @@ export interface Photo extends Point {
 
 export interface Paper {
   writing: Writing[];
-  marks: Point[][];
+  marks: InkPoint[][];
   photos: Photo[];
 }
 

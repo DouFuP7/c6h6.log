@@ -23,6 +23,7 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
   const layer = sheet.querySelector<HTMLElement>('.diary-photos')!;
   const picker = tools.querySelector<HTMLInputElement>('input')!;
   const frames = new Map<string, HTMLElement>();
+  let revision = 0;
 
   function detach(id: string) {
     const frame = frames.get(id);
@@ -157,6 +158,7 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
 
   async function pinFiles(files: File[], at: Point) {
     if (!commit()) return;
+    const started = revision;
     if (!files.length) message('请拖入本地图片文件。');
     for (const [index, file] of files.entries()) {
       const url = URL.createObjectURL(file);
@@ -164,6 +166,7 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
         const image = new Image();
         image.src = url;
         await image.decode();
+        if (started !== revision) return;
         const ratio = clamp(image.naturalHeight / image.naturalWidth, 0.35, 3);
         const id = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
         const photo: Photo = {
@@ -172,7 +175,7 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
         };
         fitPhoto(photo);
         await photoFile(id, 'write', file);
-        if (!save(next => next.photos.push(photo))) {
+        if (started !== revision || !save(next => next.photos.push(photo))) {
           await photoFile(id, 'remove');
           return;
         }
@@ -181,7 +184,7 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
         frames.get(id)?.focus({ preventScroll: true });
         message('拖动照片移动 · 右上角旋转 · 右下角缩放');
       } catch {
-        message('照片未能钉上，请检查图片格式和本地存储空间。');
+        if (started === revision) message('照片未能钉上，请检查图片格式和本地存储空间。');
       } finally {
         URL.revokeObjectURL(url);
       }
@@ -219,14 +222,13 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
     pinFiles(Array.from(event.dataTransfer?.files ?? []), paperPoint(sheet, event));
   });
   document.addEventListener('paste', event => {
-    if (document.querySelector('dialog[open]')) return;
+    if (tools.hidden || document.querySelector('dialog[open]')) return;
     const files = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'));
     if (!files.length) return;
     event.preventDefault();
     pinFiles(files, defaultPoint());
   });
 
-  let revision = 0;
   return function renderPhotos(photos: Photo[]) {
     const current = ++revision;
     for (const id of frames.keys()) detach(id);
@@ -235,7 +237,9 @@ export function enablePhotos({ sheet, tools, save, message, fitSheet, commit }: 
         if (revision !== current) return;
         if (file) attach(photo, file);
         else message('部分照片的原图在本地已找不到。');
-      }).catch(() => message('无法读取本地照片。'));
+      }).catch(() => {
+        if (revision === current) message('无法读取本地照片。');
+      });
     }
   };
 }

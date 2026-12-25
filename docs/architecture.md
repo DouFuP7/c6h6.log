@@ -17,28 +17,34 @@ Astro 在构建时从 Markdown 生成公开页面。浏览器负责日期、书�
 
 以下路径相对 `src/`，跨目录引用可用 `@/`。
 
-- `layouts/BaseLayout.astro` 组装页头、日期、页签、正文与页码。首页照片通过 `before-notebook` 插槽放到纸面外，照片工具通过 `page-tools` 进入页脚。
+- `layouts/BaseLayout.astro` 组装页头、日期、页签、正文与页码。首页照片通过 `before-notebook` 插槽放到纸面外，照片工具通过 `page-tools` 进入页脚。日记路由通过 `date` 插槽挂载 DiaryDate，其余页面沿用当天日期。
 - `features/articles/` 负责读取文章、排序、列表和文章样式。首页和归档共享列表。文章字段在 `content.config.ts` 声明，正文位于 `content/posts/`。
-- `features/bookmarks/` 负责书签、当前页标记与新建页签对话框。它和日记页共用 `services/localPages.ts` 读取页签、生成地址。
+- `features/bookmarks/` 负责书签、当前页标记与新建页签对话框。trash.ts 管理撕下、投掷、放回与丢弃确认。彻底删除时按需加载 features/diary/discard.ts。它和日记页共用 `services/localPages.ts` 读取页签、生成地址。
 - `features/diary/` 管理私人日记。每次只挂载一个 DiaryPaper，配一个 DiaryTools。两者通过当前文档中的纸面、页码和工具栏元素协作。多实例场景需先收窄选择器和全局事件的作用范围。
 - `components/` 存放日期、作者照片和返回首页等独立组件。`styles/` 存放公共布局、设计变量与翻页动画。模块 CSS 按入口加载，普通 CSS 选择器仍对整页生效。
 
 ## 日记如何落笔
 
-1. DiaryPaper 读取地址里的 page，在页签列表中找到记录，再调用 editor.ts 的 openDiary。
-2. drawing.ts 区分点击与划线。editor.ts 管理输入法、草稿、落笔以及纸面高度。paper.ts 提供坐标换算、照片边界计算和数据类型。
-3. 落笔或结束划线时，paperRepository.ts 重新读取本页，应用改动，同步写回。其他同源窗口通过 storage 事件刷新。多个窗口同时写入仍可能互相覆盖。
+1. DiaryPaper 读取地址里的 page，在页签列表中找到记录，再调用 editor.ts 的 openDiary。pageNavigation.ts 只在日记路由接管自定义页签的普通点击。切页前通过 preparePageChange 尝试落笔。点击使用 pushState 新增历史条目，撕下当前页使用 replaceState 替换原条目，前进和后退通过 popstate 读取当前地址。三者同步更新选中页签、日期、页码与标题。编辑器沿用现有监听器，换绑纸面仓库和跨窗口监听，旧页尚未完成的照片读取或写入不会落到新页。
+2. drawing.ts 管理点击、划线和长按选择工具，eraser.ts 根据橡皮经过的圆形区域切分线段。editor.ts 管理输入法、草稿、落笔以及纸面高度。paper.ts 提供坐标换算、照片边界计算和数据类型。
+3. 落笔、结束划线或擦除时，paperRepository.ts 重新读取本页，应用改动，同步写回。其他同源窗口通过 storage 事件刷新。多个窗口同时写入仍可能互相覆盖。
 4. photos.ts 负责拖入、解码、移动和变换。photoRepository.ts 先写原图，纸面随后记录照片 ID 和位置。两次写入跨存储，无法保证原子性。移动照片只更新纸面。
 
 ## 本地数据契约
 
 | 位置 | 内容 |
 | --- | --- |
-| localStorage 的 `c6h6.log:notebook-pages` | 有序数组，每项含 id、title、body。body 保留旧表单的正文 |
-| localStorage 的 `c6h6.log:paper:<id>` | writing 为文字段落数组，记录 row、x、text。marks 为多条轨迹，每条由 x、y 点组成。photos 记录 id、中心 x/y、width、高宽比 ratio、旋转角度 angle |
+| localStorage 的 `c6h6.log:notebook-pages` | 有序数组，每项含 id、title、body。body 保留旧表单的正文。可选 date 为本地年月日 YYYY-MM-DD，trashed 为 true 表示已撕下 |
+| localStorage 的 `c6h6.log:paper:<id>` | writing 为文字段落数组，记录 row、x、text。marks 为多条轨迹，每条由 x、y 点组成，首点可带线宽 size。photos 记录 id、中心 x/y、width、高宽比 ratio、旋转角度 angle |
 | IndexedDB 的 `c6h6.log:photos` | 数据库版本 1，photos 对象仓库以照片 ID 为键，值为图片 Blob |
 
 没有独立纸面记录时，把旧 body 作为首行墨迹。首次成功写入后优先读取纸面。不要在渲染时重复合并旧正文。
+
+目录沿用原键和数组顺序。新页记录创建当天，旧页无日期时显示本地今天，选定后才写入。缺少 trashed 的页正常显示。撕下只修改标记，页码跳过垃圾桶中的页。恢复时去掉标记，原 ID、顺序、纸面和原图都保留。目录无法解析时禁止覆盖，写入失败保留上次保存的状态。垃圾桶与日记共用本地存储，无法充当异地备份。
+
+旧墨迹无 size 仍按 1.8 绘制，无需迁移。新画笔在首点保存线宽，橡皮把划痕截成剩余的点列，每段继承原线宽，仍使用原 marks 格式与坐标。操作中预览，松开时一次写入，取消或写入失败重绘已保存的笔迹。擦除已保存后不保留此前的笔画历史。
+
+垃圾桶单张丢弃或清倒以确认时的 ID 集合为限。只处理仍在桶中的页，先在目录标记 purging，禁止放回或继续写入。清理时保留其他页仍在引用的原图，用 IndexedDB 事务移除目标独占原图，再删纸面记录和目录项。两种存储不能一起提交，中断时保留待清理项，回到垃圾桶可继续清理，已完成的删除无法恢复。旧页无此标记时行为不变。
 
 这些数据没有跨设备副本，清除站点数据会丢失。修改键名、坐标或结构时，先写明旧数据如何读取、迁移失败如何保留原件。未来接入网络存储需单独设计异步保存、重试和冲突处理，当前离页保存依赖同步写入。
 

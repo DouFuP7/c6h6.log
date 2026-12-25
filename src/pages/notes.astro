@@ -2,11 +2,13 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { getPostsNewestFirst } from '@/features/articles/posts';
 import DiaryPaper from '@/features/diary/DiaryPaper.astro';
+import DiaryDate from '@/features/diary/DiaryDate.astro';
 import DiaryTools from '@/features/diary/DiaryTools.astro';
 
 const firstLocalPageNumber = (await getPostsNewestFirst()).length + 3;
 ---
 <BaseLayout title="日记" ruled pageNumber={firstLocalPageNumber}>
+  <DiaryDate slot="date" />
   <DiaryPaper firstPage={firstLocalPageNumber} />
   <DiaryTools slot="page-tools" />
 </BaseLayout>

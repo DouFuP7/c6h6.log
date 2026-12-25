@@ -41,19 +41,87 @@
   cursor: pointer;
 }
 
+.bookmark-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.bookmark-local a {
+  min-width: 0;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.bookmark-delete {
+  position: absolute;
+  left: calc(100% - .8rem);
+  top: -.7rem;
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0 35% 35% 0;
+  border: 1px solid var(--paper-edge);
+  background: #eddac9;
+  box-shadow: 1px 2px 3px #42301f24;
+  color: var(--accent);
+  cursor: pointer;
+  padding: 0;
+  animation: slide-delete var(--page-turn-duration) ease-out;
+}
+
+@keyframes slide-delete {
+  from { opacity: 0; transform: translateX(-75%); }
+}
+
+.bookmark-item:has(.bookmark-delete) {
+  z-index: 3;
+}
+
 @media (min-width: 57rem) {
   .bookmarks {
     position: absolute;
     z-index: 1;
-    inset-block-start: 6.25rem;
+    inset-block: 6.25rem 1rem;
     inset-inline-start: calc(100% - 0.2rem);
+    width: min(11rem, calc((100vw - var(--content-width)) / 2 - .4rem));
+    container-type: size;
   }
 
   .bookmarks,
   .bookmark-list {
-    flex-direction: column;
+    flex-flow: column nowrap;
     align-items: flex-start;
   }
+
+  .bookmark-list {
+    position: relative;
+    isolation: isolate;
+    width: 100%;
+    min-height: 0;
+    overflow: hidden auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--paper-edge) transparent;
+    padding-block: .4rem;
+    gap: 0;
+  }
+
+  .bookmark-item {
+    flex: none;
+    max-width: calc(100% - 1.8rem);
+    z-index: calc(-1 * var(--order, 0));
+  }
+
+  /* 留出末页和加号的位置。纸边放不下时，每枚仍露出至少一行。 */
+  .bookmark-item + .bookmark-item {
+    margin-top: clamp(-1rem, calc((100cqh - 6.6rem) / var(--intervals) - 2.5rem - 2px), .4rem);
+  }
+
+  .bookmark-item:has([aria-current]) { z-index: 1; }
+  .bookmark-item:hover, .bookmark-item:focus-within { z-index: 2; }
+  .bookmark-item:has(.bookmark-delete) { max-width: calc(100% - 3.6rem); z-index: 3; }
 
   .bookmarks a,
   .bookmark-add {
@@ -61,22 +129,124 @@
     border-inline-start: 0;
     background-image: linear-gradient(to right, rgb(87 65 39 / 16%), transparent 0.55rem);
     box-shadow: 2px 2px 4px rgb(66 48 31 / 13%);
-    transform: translateX(var(--bookmark-shift, 0)) rotate(var(--bookmark-tilt, -1deg));
+    transform: translateX(var(--pull, 0rem)) rotate(var(--bookmark-tilt, -1deg));
     transform-origin: left center;
+    transition: transform var(--page-turn-duration) ease-in-out, box-shadow var(--page-turn-duration),
+      background-color var(--page-turn-duration), border-color var(--page-turn-duration);
   }
 
-  .bookmarks a:nth-child(3n + 2) {
-    --bookmark-shift: 0.07rem;
-    --bookmark-tilt: 1.8deg;
+  .bookmarks a {
+    margin-inline-start: -1.4rem;
+    padding-inline-start: 2.1rem;
+    background-image: linear-gradient(to right, #57412736, transparent 2rem);
   }
 
-  .bookmarks a:nth-child(3n) {
-    --bookmark-shift: -0.12rem;
-    --bookmark-tilt: -2deg;
+  .bookmark-item:nth-child(3n + 2) { --bookmark-tilt: 1.8deg; }
+  .bookmark-item:nth-child(3n) { --bookmark-tilt: -2deg; }
+
+  .bookmark-item:hover a, .bookmark-item:focus-within a { --pull: .7rem; }
+
+  .bookmarks a[aria-current="page"], .bookmark-item:has(.bookmark-delete) a {
+    --pull: 1.4rem;
+    --bookmark-tilt: 0deg;
+    box-shadow: 2px 4px 6px #42301f30;
   }
+
+  .bookmarks .rough-annotation {
+    /* 手绘圈的默认 100px 画布会撑开末页下方的滚动区域。 */
+    width: 100% !important;
+    height: 100% !important;
+  }
+
+  .bookmarks a[aria-current="page"]:hover { --start-pull: .7rem; }
 
   .bookmarks a[aria-current="page"] {
-    padding-inline-end: 0.95rem;
+    animation: pull-tab var(--tab-turn-duration) ease-in-out;
+  }
+
+  @keyframes pull-tab {
+    from { transform: translateX(var(--start-pull, 0rem)) rotate(-1deg); }
+  }
+
+  .bookmark-delete {
+    top: auto;
+    left: calc(100% + 1.4rem);
+  }
+}
+
+.bookmark-bin {
+  position: fixed;
+  z-index: 3;
+  bottom: .8rem;
+  right: .85rem;
+  width: 2.7rem;
+  border: none;
+  padding: .2rem;
+  cursor: pointer;
+  color: var(--muted);
+  background: none;
+  filter: drop-shadow(1px 2px 1px #42301f22);
+  transform: rotate(3deg);
+}
+
+@media (max-width: 56.99rem) {
+  .site:has(.bookmark-bin:not([hidden])) .notebook-footer { padding-right: 2.5rem; }
+  .bookmark-bin { bottom: .35rem; right: .35rem; width: 2.35rem; }
+}
+
+.bookmark-bin svg { display: block; width: 100%; overflow: visible; }
+.bookmark-bin:not(.has-pages) .bin-paper { display: none; }
+.bin-lid { transform-origin: 5px 12px; transition: transform var(--page-turn-duration); }
+.bookmark-bin:hover .bin-lid, .bookmark-bin:focus-visible .bin-lid { transform: rotate(-28deg); }
+
+.bookmark-scrap {
+  position: fixed;
+  z-index: 5;
+  pointer-events: none;
+  padding: .4rem .7rem;
+  color: var(--accent);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  border: 1px solid var(--paper-edge);
+  background: linear-gradient(108deg, #cdbb9f, #f2e8d6 42%, #e4d7c2);
+  clip-path: polygon(0 0,100% 0,100% 100%,0 100%,5% 89%,0 78%,4% 68%,0 55%,6% 43%,0 31%,5% 20%);
+}
+
+.trash-error:empty { display: none; }
+.trash-error:not(:empty) {
+  position: fixed;
+  bottom: 1rem;
+  right: 4rem;
+  background: var(--paper);
+  color: var(--accent);
+  padding: .4rem;
+  z-index: 4;
+}
+
+.trash-list { max-height: 50svh; overflow: auto; }
+.trash-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  border-bottom: 1px solid var(--rule);
+  padding-block: .5rem;
+  overflow-wrap: anywhere;
+}
+.trash-list button {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--accent);
+  font: inherit;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bookmarks a, .bookmark-add, .bin-lid, .bookmarks a[aria-current="page"], .bookmark-delete {
+    animation: none;
+    transition: none;
   }
 }
 
@@ -131,3 +301,13 @@
   color: var(--accent);
   font-size: 0.875rem;
 }
+
+.trash-list > div > span { flex: 1; }
+.trash-dialog .empty-trash { margin-right: auto; }
+.trash-dialog .empty-trash, .discard-dialog button[value="discard"] {
+  color: var(--accent);
+  border-color: #bc917d;
+  background: #f1e3d7;
+}
+.discard-dialog p { overflow-wrap: anywhere; }
+.trash-dialog .notebook-status:empty { display: none; }

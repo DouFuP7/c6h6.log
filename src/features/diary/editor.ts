@@ -1,6 +1,6 @@
 import type { LocalPage } from '@/services/localPages';
 import { clamp, lineHeight, paperWidth } from './paper';
-import type { Paper, Point, Writing } from './paper';
+import type { InkPoint, Paper, Point, Writing } from './paper';
 import { createPaperRepository } from './paperRepository';
 import { enableDrawing } from './drawing';
 import { enablePhotos } from './photos';
@@ -12,14 +12,12 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
   const draft = sheet.querySelector<HTMLElement>('.diary-draft')!;
   const tools = document.querySelector<HTMLElement>('.diary-tools')!;
   const status = tools.querySelector('span')!;
-  const hint = status.textContent;
-  tools.hidden = false;
 
   function message(text: string) {
-    status.textContent = text || hint;
+    status.textContent = text;
   }
 
-  const repository = createPaperRepository(page);
+  let repository = createPaperRepository(page);
   let paper: Paper;
   try {
     paper = repository.read();
@@ -71,18 +69,23 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
     ink.append(line);
   }
 
-  function drawMark(points: Point[]) {
+  function drawMark(points: InkPoint[]) {
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
     path.setAttribute('points', points.map(point => point.x + ',' + point.y).join(' '));
+    if (points[0]?.size) path.setAttribute('stroke-width', String(points[0].size));
     marks.append(path);
     return path;
   }
 
+  function renderMarks(strokes: InkPoint[][]) {
+    marks.replaceChildren();
+    strokes.forEach(drawMark);
+  }
+
   function renderInk() {
     ink.replaceChildren();
-    marks.replaceChildren();
     paper.writing.forEach(write);
-    paper.marks.forEach(drawMark);
+    renderMarks(paper.marks);
     fitSheet();
   }
   renderInk();
@@ -173,28 +176,52 @@ export function openDiary(diary: HTMLElement, page: LocalPage) {
   sheet.addEventListener('keydown', event => {
     if (event.target === sheet && event.key === 'Enter') {
       event.preventDefault();
+      sheet.dataset.tool = 'write';
       startWriting({ x: 0, y: ink.scrollHeight });
     }
   });
 
-  enableDrawing({
-    sheet, marks, commit, startWriting, drawMark,
-    saveMark(points) {
-      const saved = save(next => next.marks.push(points));
-      if (saved) fitSheet();
-      return saved;
-    },
+  const cancelDrawing = enableDrawing({
+    sheet, marks, commit, startWriting, drawMark, save, fitSheet, renderMarks,
+    getMarks: () => paper.marks,
+  });
+
+  window.addEventListener('notebook:before-page-change', event => {
+    if (!commit()) event.preventDefault();
+    else cancelDrawing();
   });
 
   const renderPhotos = enablePhotos({ sheet, tools, save, message, fitSheet, commit });
   renderPhotos(paper.photos);
   function refresh() {
+    cancelDrawing();
     paper = repository.read();
     renderInk();
     renderPhotos(paper.photos);
   }
-  repository.onExternalChange(refresh);
+  let unsubscribe = repository.onExternalChange(refresh);
   window.addEventListener('pageshow', event => {
-    if (event.persisted) refresh();
+    if (event.persisted && !diary.hidden) refresh();
   });
+
+  // 翻页时复用纸面和交互监听器，只切换数据来源。
+  return function switchPage(next: LocalPage) {
+    unsubscribe();
+    repository = createPaperRepository(next);
+    unsubscribe = repository.onExternalChange(refresh);
+    draft.hidden = true;
+    draft.textContent = '';
+    row = indent = 0;
+    message('');
+    sheet.inert = false;
+    try {
+      refresh();
+    } catch {
+      ink.replaceChildren();
+      marks.replaceChildren();
+      renderPhotos([]);
+      sheet.inert = true;
+      message('无法读取本页，请检查浏览器存储设置。');
+    }
+  };
 }

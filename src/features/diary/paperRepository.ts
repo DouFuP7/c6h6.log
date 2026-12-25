@@ -1,9 +1,17 @@
-import type { LocalPage } from '@/services/localPages';
+import { readLocalPages, type LocalPage } from '@/services/localPages';
 import type { Paper } from './paper';
+
+function paperKey(id: string) {
+  return 'c6h6.log:paper:' + id;
+}
+
+export function removePaper(id: string) {
+  localStorage.removeItem(paperKey(id));
+}
 
 // 落笔和离开页面时需要同步完成本地写入。
 export function createPaperRepository(page: LocalPage) {
-  const key = 'c6h6.log:paper:' + page.id;
+  const key = paperKey(page.id);
 
   function read(): Paper {
     const saved = localStorage.getItem(key);
@@ -17,6 +25,7 @@ export function createPaperRepository(page: LocalPage) {
   }
 
   function update(change: (next: Paper) => void) {
+    if (!readLocalPages().some(item => item.id === page.id)) throw new Error('页签已移除');
     const next = read();
     change(next);
     localStorage.setItem(key, JSON.stringify(next));
@@ -24,9 +33,11 @@ export function createPaperRepository(page: LocalPage) {
   }
 
   function onExternalChange(refresh: () => void) {
-    window.addEventListener('storage', event => {
-      if (event.key === key) refresh();
-    });
+    function listener(event: StorageEvent) {
+      if (event.key === key && event.newValue !== null) refresh();
+    }
+    window.addEventListener('storage', listener);
+    return () => window.removeEventListener('storage', listener);
   }
 
   return { read, update, onExternalChange };

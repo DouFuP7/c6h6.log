@@ -1,0 +1,179 @@
+---
+import NotebookDate from '@/components/NotebookDate.astro';
+---
+<div class="diary-date">
+  <button type="button" class="date-trigger" aria-expanded="false" aria-controls="calendar" disabled>
+    <NotebookDate live={false} />
+  </button>
+  <div id="calendar" role="group" aria-label="选择日记日期" hidden>
+    <div class="month">
+      <button type="button" aria-label="上一年" data-step="-12">«</button>
+      <button type="button" aria-label="上个月" data-step="-1">‹</button>
+      <span aria-live="polite"></span>
+      <button type="button" aria-label="下个月" data-step="1">›</button>
+      <button type="button" aria-label="下一年" data-step="12">»</button>
+    </div>
+    <div class="week" aria-hidden="true">{[...'一二三四五六日'].map(day => <span>{day}</span>)}</div>
+    <div class="days"></div>
+    <button type="button" class="today">今天</button>
+    <span role="status"></span>
+  </div>
+</div>
+
+<script>
+  import { currentPageId, onPagesChanged, readLocalPages, updateLocalPage } from '@/services/localPages';
+  import { dateKey, displayDate } from '@/services/notebookDate';
+
+  const root = document.querySelector<HTMLElement>('.diary-date')!;
+  const trigger = root.querySelector<HTMLButtonElement>('.date-trigger')!;
+  const time = trigger.querySelector('time')!;
+  const calendar = root.querySelector<HTMLElement>('#calendar')!;
+  const title = calendar.querySelector('.month span')!;
+  const days = calendar.querySelector('.days')!;
+  const status = calendar.querySelector('[role=status]')!;
+  let selected = new Date();
+  let month: Date;
+
+  function close() {
+    calendar.hidden = true;
+    trigger.setAttribute('aria-expanded', 'false');
+    status.textContent = '';
+  }
+
+  function refresh(local = false) {
+    const id = currentPageId();
+    const page = readLocalPages().find(item => item.id === id);
+    if (!page && local && root.closest('.site')?.hasAttribute('inert')) return;
+    trigger.disabled = !page;
+    selected = page?.date ? new Date(page.date + 'T12:00:00') : new Date();
+    if (Number.isNaN(selected.getTime())) selected = new Date();
+    displayDate(time, selected);
+    close();
+  }
+  refresh();
+  onPagesChanged(refresh);
+
+  function choose(date: Date) {
+    const id = currentPageId();
+    if (!id) return;
+    try {
+      updateLocalPage(id, page => { page.date = dateKey(date); });
+      trigger.focus();
+    } catch {
+      status.textContent = '日期未能保存';
+    }
+  }
+
+  function render(date: Date) {
+    const year = date.getFullYear();
+    const index = date.getMonth();
+    month = new Date(year, index, 1);
+    title.textContent = year + '年' + (index + 1) + '月';
+    days.replaceChildren();
+    const today = dateKey(new Date());
+    const count = new Date(year, index + 1, 0).getDate();
+    for (let day = 1; day <= count; day++) {
+      const value = new Date(year, index, day);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = String(day);
+      button.setAttribute('aria-label', dateKey(value));
+      button.setAttribute('aria-pressed', String(dateKey(value) === dateKey(selected)));
+      if (dateKey(value) === today) button.setAttribute('aria-current', 'date');
+      if (day === 1) button.style.gridColumnStart = String((month.getDay() + 6) % 7 + 1);
+      button.addEventListener('click', () => choose(value));
+      days.append(button);
+    }
+  }
+
+  trigger.addEventListener('click', () => {
+    if (!calendar.hidden) return close();
+    render(selected);
+    calendar.hidden = false;
+    trigger.setAttribute('aria-expanded', 'true');
+    days.querySelector<HTMLButtonElement>('[aria-pressed=true]')?.focus({ preventScroll: true });
+  });
+  for (const arrow of root.querySelectorAll<HTMLButtonElement>('[data-step]')) {
+    arrow.addEventListener('click', () => {
+      month.setMonth(month.getMonth() + Number(arrow.dataset.step));
+      render(month);
+    });
+  }
+  root.querySelector('.today')!.addEventListener('click', () => choose(new Date()));
+  root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !calendar.hidden) {
+      event.preventDefault();
+      close();
+      trigger.focus();
+    }
+  });
+  for (const event of ['pointerdown', 'focusin']) {
+    document.addEventListener(event, e => {
+      if (!root.contains(e.target as Node)) close();
+    });
+  }
+</script>
+
+<style>
+  .diary-date {
+    position: relative;
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: .875rem;
+  }
+  button {
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+  }
+  .date-trigger:enabled:hover {
+    text-decoration: underline dashed var(--paper-edge);
+    text-underline-offset: .3rem;
+  }
+  #calendar {
+    position: absolute;
+    z-index: 4;
+    top: calc(100% + .45rem);
+    right: 0;
+    width: min(16rem, 80vw);
+    padding: .6rem .8rem;
+    border: 1px solid var(--paper-edge);
+    background: var(--paper);
+    box-shadow: 2px 3px 0 var(--rule), 3px 6px 14px #42301f24;
+    text-align: center;
+  }
+  .month {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: .25rem;
+    border-bottom: 1px solid var(--end-rule);
+    font-size: 1rem;
+  }
+  .month button { width: 1.7rem; font-size: 1.2rem; }
+  .month span { flex: 1; }
+  .week, .days {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    line-height: 2rem;
+  }
+  .week { font-size: .75rem; }
+  .days :global(button) {
+    border: 1px solid transparent;
+    background: none;
+    padding: 0;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+  }
+  .days :global([aria-current]) { text-decoration: underline; text-underline-offset: .2rem; }
+  .days :global([aria-pressed=true]), .days :global(button:hover) {
+    border-color: var(--accent);
+    border-radius: 55% 46% 52% 47%;
+    color: var(--accent);
+  }
+  .today { color: var(--accent); margin-top: .25rem; }
+</style>

@@ -13,12 +13,17 @@
     view-transition-name: notebook-page;
   }
 
+  .page-content.is-turning {
+    transform-origin: left center;
+    animation: page-in var(--tab-turn-duration) ease-out both;
+  }
+
   .bookmarks {
     view-transition-name: notebook-bookmarks;
   }
 
   ::view-transition-group(notebook-bookmarks) {
-    animation-duration: var(--page-turn-duration);
+    animation-duration: var(--tab-turn-duration);
   }
 
   ::view-transition-old(notebook-bookmarks) {
@@ -30,7 +35,7 @@
   }
 
   ::view-transition-group(notebook-page) {
-    animation-duration: var(--page-turn-duration);
+    animation-duration: var(--tab-turn-duration);
   }
 
   ::view-transition-old(notebook-page),
@@ -40,10 +45,10 @@
   }
 
   ::view-transition-old(notebook-page) {
-    animation: page-out 200ms ease-in both;
+    animation: page-out calc(var(--tab-turn-duration) * 2 / 3) ease-in both;
   }
   ::view-transition-new(notebook-page) {
-    animation: page-in var(--page-turn-duration) ease-out both;
+    animation: page-in var(--tab-turn-duration) ease-out both;
   }
 
   @keyframes page-out {

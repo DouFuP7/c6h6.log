@@ -31,7 +31,7 @@ const pageTitle = title ? `${title} · 日记苯` : '日记苯 · C6H6.log';
           <img class="brand-logo" src="/benzene.svg" alt="" width="26" height="26" />
           日记苯 <small>C6H6.log</small>
         </a>
-        <NotebookDate />
+        <slot name="date"><NotebookDate /></slot>
         <Bookmarks />
       </header>
       <main class:list={["page-content", { "ruled-page": ruled }]}><slot /></main>
