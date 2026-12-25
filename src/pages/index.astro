@@ -5,10 +5,10 @@ import { getPostsNewestFirst } from '../lib/posts';
 
 const posts = (await getPostsNewestFirst()).slice(0, 5);
 ---
-<BaseLayout ruled>
+<BaseLayout ruled pageNumber={1}>
   <figure slot="before-notebook" class="notebook-photo">
     <img src="/images/cat-with-mug.webp" alt="捧着杯子的小猫" width="480" height="439" />
-    <figcaption>作者：豆腐皮7</figcaption>
+    <figcaption>苯人：豆腐皮7</figcaption>
   </figure>
   <section class="intro">
     <h1>写点代码，记点生活。</h1>

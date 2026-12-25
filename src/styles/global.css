@@ -9,6 +9,7 @@
   --paper-edge: #bdb19b;
   --end-rule: #c4b7a0;
   --content-width: 42rem;
+  --page-turn-duration: 300ms;
   font-family: "Yozai", "PingFang SC", "Microsoft YaHei", sans-serif;
   line-height: 1.7;
   color: var(--ink);
@@ -37,12 +38,12 @@ a:focus-visible {
   position: relative;
   --outer-gap: clamp(0.75rem, 2.5vw, 2rem);
   display: grid;
-  grid-template-rows: auto 1fr;
+  grid-template-rows: auto minmax(auto, 1fr) auto;
   width: min(calc(100% - 2 * var(--outer-gap)), var(--content-width));
   min-height: calc(100svh - 2 * var(--outer-gap));
   margin: var(--outer-gap) auto;
   padding: clamp(1rem, 3vw, 2rem) clamp(1rem, 4vw, 2.75rem)
-    clamp(2rem, 6vw, 4rem);
+    clamp(1rem, 4vw, 2.5rem);
   border: 1px solid var(--paper-edge);
   background: var(--paper);
   box-shadow:
@@ -71,30 +72,70 @@ a:focus-visible {
   border-bottom: 2px solid var(--end-rule);
 }
 
-.bookmarks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.notebook-date,
+.notebook-page-number {
+  color: var(--muted);
+  font-size: 0.875rem;
 }
 
-.bookmarks a {
-  display: block;
-  padding: 0.35rem 0.75rem;
-  border: 1px solid var(--rule);
-  border-radius: 0 0.3rem 0.3rem 0;
-  color: var(--muted);
-  background: #eae3d6;
+.notebook-date {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.notebook-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-block-start: 0.4rem;
+}
+
+.notebook-page-number {
+  white-space: nowrap;
+}
+
+.bookmarks,
+.bookmark-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bookmarks a,
+.bookmark-add {
+  --bookmark-depth: 2;
+  position: relative;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid hsl(35deg 20% calc(73% - var(--bookmark-depth) * 2%));
+  border-radius: 0 0.25rem 0.25rem 0;
+  color: var(--ink);
+  background: hsl(37deg 35% calc(91% - var(--bookmark-depth) * 2.7%));
+  font: inherit;
   text-decoration: none;
 }
 
-.bookmarks a[aria-current="page"] {
-  border-color: var(--end-rule);
-  color: var(--accent);
-  background: #e4d8c6;
+.bookmark-label {
+  display: block;
+  max-width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.bookmarks a:hover {
+.bookmarks a[aria-current="page"] {
+  --bookmark-depth: 0;
+}
+
+.bookmarks a:hover,
+.bookmarks a[aria-current="page"],
+.bookmark-add:hover {
   color: var(--accent);
+}
+
+.bookmark-add {
+  border-style: dashed;
+  cursor: pointer;
 }
 
 @media (min-width: 57rem) {
@@ -102,21 +143,90 @@ a:focus-visible {
     position: absolute;
     z-index: 1;
     inset-block-start: 6.25rem;
-    inset-inline-start: 100%;
+    inset-inline-start: calc(100% - 0.2rem);
+  }
+
+  .bookmarks,
+  .bookmark-list {
     flex-direction: column;
     align-items: flex-start;
   }
 
-  .bookmarks a {
-    padding-inline: 0.65rem;
+  .bookmarks a,
+  .bookmark-add {
+    padding-inline: 0.7rem;
     border-inline-start: 0;
-    white-space: nowrap;
-    box-shadow: 2px 2px 3px rgb(66 48 31 / 10%);
+    background-image: linear-gradient(to right, rgb(87 65 39 / 16%), transparent 0.55rem);
+    box-shadow: 2px 2px 4px rgb(66 48 31 / 13%);
+    transform: translateX(var(--bookmark-shift, 0)) rotate(var(--bookmark-tilt, -1deg));
+    transform-origin: left center;
+  }
+
+  .bookmarks a:nth-child(3n + 2) {
+    --bookmark-shift: 0.07rem;
+    --bookmark-tilt: 1.8deg;
+  }
+
+  .bookmarks a:nth-child(3n) {
+    --bookmark-shift: -0.12rem;
+    --bookmark-tilt: -2deg;
   }
 
   .bookmarks a[aria-current="page"] {
-    padding-inline-end: 0.9rem;
+    padding-inline-end: 0.95rem;
   }
+}
+
+.notebook-dialog {
+  width: min(23rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 5px 0 #d9cebb;
+}
+
+.notebook-dialog::backdrop {
+  background: rgb(66 48 31 / 25%);
+}
+
+.notebook-dialog form {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.notebook-dialog input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+.notebook-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.notebook-dialog .notebook-form-actions {
+  justify-content: flex-end;
+}
+
+.notebook-form-actions button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--paper-edge);
+  background: #eae3d6;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notebook-status {
+  color: var(--accent);
+  font-size: 0.875rem;
 }
 
 .brand {
@@ -243,8 +353,24 @@ h1 {
     view-transition-name: notebook-page;
   }
 
+  .bookmarks {
+    view-transition-name: notebook-bookmarks;
+  }
+
+  ::view-transition-group(notebook-bookmarks) {
+    animation-duration: var(--page-turn-duration);
+  }
+
+  ::view-transition-old(notebook-bookmarks) {
+    display: none;
+  }
+
+  ::view-transition-new(notebook-bookmarks) {
+    animation: none;
+  }
+
   ::view-transition-group(notebook-page) {
-    animation-duration: 300ms;
+    animation-duration: var(--page-turn-duration);
   }
 
   ::view-transition-old(notebook-page),
@@ -257,7 +383,7 @@ h1 {
     animation: page-out 200ms ease-in both;
   }
   ::view-transition-new(notebook-page) {
-    animation: page-in 300ms ease-out both;
+    animation: page-in var(--page-turn-duration) ease-out both;
   }
 
   @keyframes page-out {

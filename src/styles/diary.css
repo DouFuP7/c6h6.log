@@ -1,0 +1,157 @@
+/* 纸上的坐标和横线共用同一比例。 */
+.ruled-page:has(.diary:not([hidden])) {
+  display: grid;
+  background: none;
+}
+
+.diary {
+  position: relative;
+  overflow: clip;
+  background-image: linear-gradient(to top, var(--rule) 1px, transparent 1px);
+  background-size: 100% var(--line-spacing);
+  box-shadow: inset 0 -2px var(--end-rule);
+}
+
+.diary-sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  cursor: text;
+  user-select: none;
+  touch-action: pan-y pinch-zoom;
+  font-size: 20px;
+  line-height: var(--row);
+}
+
+.diary-sheet:focus-visible,
+.diary-sheet.is-dropping {
+  outline: 1px dashed var(--accent);
+  outline-offset: -3px;
+}
+
+.diary-ink,
+.diary-ink > div,
+.diary-marks,
+.diary-draft {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+.diary-ink {
+  height: 1px;
+}
+
+.diary-ink > div,
+.diary-draft {
+  min-height: var(--row);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diary-draft {
+  outline: none;
+  caret-color: var(--accent);
+  user-select: text;
+}
+
+.diary-marks {
+  height: 100%;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.diary-tools:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.diary-tools button {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: none;
+  border: 0;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.pinned-photo {
+  position: absolute;
+  padding: 5px 5px 9px;
+  background: #fffdf9;
+  border: 1px solid var(--rule);
+  box-shadow: 1px 3px 6px rgb(62 42 23 / 20%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.pinned-photo:active {
+  cursor: grabbing;
+}
+
+.pinned-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.pinned-photo::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, #e1ab8b, #984c39 55%, #653324);
+  box-shadow: 1px 3px 3px rgb(65 37 24 / 45%);
+}
+
+.pinned-photo:focus-within {
+  z-index: 1;
+  outline: 1px dashed var(--accent);
+}
+
+.pinned-photo button {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--paper-edge);
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(62 42 23 / 15%);
+  color: var(--ink);
+  font: 18px/1 system-ui, sans-serif;
+  cursor: pointer;
+  touch-action: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pinned-photo:focus-within button,
+.pinned-photo:hover button {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.photo-turn { top: -12px; right: -12px; }
+.photo-remove { top: -12px; left: -12px; }
+.pinned-photo .photo-scale { bottom: -12px; right: -12px; cursor: nwse-resize; }

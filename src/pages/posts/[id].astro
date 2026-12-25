@@ -1,26 +1,28 @@
 ---
-import { getCollection, render } from 'astro:content';
+import { render } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import BackToHome from '../../components/BackToHome.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPostsNewestFirst } from '../../lib/posts';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('posts');
-  return posts.map((post) => ({
+  const posts = await getPostsNewestFirst();
+  return posts.reverse().map((post, index) => ({
     params: { id: post.id },
-    props: { post },
+    props: { post, pageNumber: index + 3 },
   }));
 }
 
 interface Props {
   post: CollectionEntry<'posts'>;
+  pageNumber: number;
 }
 
-const { post } = Astro.props;
+const { post, pageNumber } = Astro.props;
 const { Content } = await render(post);
 const date = post.data.publishedAt.toISOString().slice(0, 10);
 ---
-<BaseLayout title={post.data.title} description={post.data.description}>
+<BaseLayout title={post.data.title} description={post.data.description} pageNumber={pageNumber}>
   <article class="article">
     <header>
       <p class="article-meta"><time datetime={date}>{date}</time> · {post.data.category}</p>

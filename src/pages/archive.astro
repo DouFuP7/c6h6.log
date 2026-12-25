@@ -5,7 +5,7 @@ import { getPostsNewestFirst } from '../lib/posts';
 
 const posts = await getPostsNewestFirst();
 ---
-<BaseLayout title="归档" ruled>
+<BaseLayout title="归档" ruled pageNumber={2}>
   <section class="intro">
     <h1>日记归档</h1>
   </section>
