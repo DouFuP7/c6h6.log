@@ -1,0 +1,66 @@
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-content {
+    view-transition-name: notebook-page;
+  }
+
+  .bookmarks {
+    view-transition-name: notebook-bookmarks;
+  }
+
+  ::view-transition-group(notebook-bookmarks) {
+    animation-duration: var(--page-turn-duration);
+  }
+
+  ::view-transition-old(notebook-bookmarks) {
+    display: none;
+  }
+
+  ::view-transition-new(notebook-bookmarks) {
+    animation: none;
+  }
+
+  ::view-transition-group(notebook-page) {
+    animation-duration: var(--page-turn-duration);
+  }
+
+  ::view-transition-old(notebook-page),
+  ::view-transition-new(notebook-page) {
+    transform-origin: left center;
+    mix-blend-mode: normal;
+  }
+
+  ::view-transition-old(notebook-page) {
+    animation: page-out 200ms ease-in both;
+  }
+  ::view-transition-new(notebook-page) {
+    animation: page-in var(--page-turn-duration) ease-out both;
+  }
+
+  @keyframes page-out {
+    to {
+      opacity: 0;
+      transform: perspective(75rem) rotateY(-7deg) translateX(-0.25rem);
+    }
+  }
+
+  @keyframes page-in {
+    from {
+      opacity: 0;
+      transform: perspective(75rem) rotateY(6deg) translateX(0.25rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

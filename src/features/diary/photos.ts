@@ -1,5 +1,6 @@
-import { clamp, paperPoint, paperWidth, photoFile } from './paper';
+import { clamp, paperPoint, paperWidth, fitPhoto } from './paper';
 import type { Paper, Photo, Point } from './paper';
+import { photoFile } from './photoRepository';
 
 interface PhotoOptions {
   sheet: HTMLElement;
@@ -8,18 +9,6 @@ interface PhotoOptions {
   message: (text: string) => void;
   fitSheet: () => void;
   commit: () => boolean;
-}
-
-function fitPhoto(photo: Photo) {
-  const radians = photo.angle * Math.PI / 180;
-  const cos = Math.abs(Math.cos(radians));
-  const sin = Math.abs(Math.sin(radians));
-  const rotatedWidth = cos + photo.ratio * sin;
-  const rotatedHeight = sin + photo.ratio * cos;
-  photo.width = clamp(photo.width, 64, (paperWidth - 32) / rotatedWidth);
-  const margin = 14 + photo.width * rotatedWidth / 2;
-  photo.x = clamp(photo.x, margin, paperWidth - margin);
-  photo.y = Math.max(photo.y, 16 + photo.width * rotatedHeight / 2);
 }
 
 function position(frame: HTMLElement, photo: Photo) {

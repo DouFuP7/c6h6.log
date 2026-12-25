@@ -1,7 +1,7 @@
 ---
-import PostList from '../components/PostList.astro';
+import PostList from '@/features/articles/PostList.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getPostsNewestFirst } from '../lib/posts';
+import { getPostsNewestFirst } from '@/features/articles/posts';
 
 const posts = await getPostsNewestFirst();
 ---

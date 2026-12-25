@@ -1,4 +1,6 @@
 ---
+import './bookmarks.css';
+
 const currentPath = Astro.url.pathname.replace(/\/$/, '') || '/';
 const bookmarks = [
   { href: '/', label: '首页' },
@@ -31,7 +33,7 @@ const bookmarks = [
 
 <script>
   import { annotate } from 'rough-notation';
-  import { localPageHref, localPagesChanged, readLocalPages, writeLocalPages } from '../lib/local-pages';
+  import { localPageHref, localPagesChanged, readLocalPages, writeLocalPages } from '@/services/localPages';
 
   const list = document.querySelector<HTMLElement>('[data-bookmark-list]');
   const addButton = document.querySelector<HTMLButtonElement>('[data-add-bookmark]');

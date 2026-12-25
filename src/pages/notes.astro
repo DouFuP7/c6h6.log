@@ -1,52 +1,12 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { getPostsNewestFirst } from '../lib/posts';
-import '../styles/diary.css';
+import { getPostsNewestFirst } from '@/features/articles/posts';
+import DiaryPaper from '@/features/diary/DiaryPaper.astro';
+import DiaryTools from '@/features/diary/DiaryTools.astro';
 
 const firstLocalPageNumber = (await getPostsNewestFirst()).length + 3;
 ---
 <BaseLayout title="日记" ruled pageNumber={firstLocalPageNumber}>
-  <section class="diary" id="diary" data-first-page={firstLocalPageNumber} hidden>
-    <div class="diary-sheet" tabindex="0" aria-label="日记纸，点击书写，回车落笔，拖动划掉">
-      <div class="diary-ink"></div>
-      <svg class="diary-marks" aria-hidden="true"></svg>
-      <div class="diary-photos"></div>
-      <div class="diary-draft" contenteditable="plaintext-only" role="textbox"
-        aria-label="正在书写" spellcheck="false" hidden></div>
-    </div>
-  </section>
-  <p id="missing-note" hidden>请通过书签打开此浏览器中保存的日记页。</p>
-  <div slot="page-tools" class="diary-tools" hidden>
-    <button type="button" title="钉上照片" aria-label="钉上照片">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2"/>
-        <circle cx="9" cy="9" r="1.6"/>
-        <path d="m3 17 5-4 3 2 5-5 5 5"/>
-      </svg>
-    </button>
-    <input type="file" hidden multiple accept="image/*" />
-    <span role="status">点击书写 · 回车落笔 · 拖动划掉 · 拖入照片</span>
-  </div>
+  <DiaryPaper firstPage={firstLocalPageNumber} />
+  <DiaryTools slot="page-tools" />
 </BaseLayout>
-
-<script>
-  import { readLocalPages } from '../lib/local-pages';
-  import { openDiary } from '../lib/diary/editor';
-
-  const diary = document.querySelector<HTMLElement>('#diary')!;
-  const number = document.querySelector<HTMLElement>('.notebook-page-number')!;
-  const pages = readLocalPages();
-  const id = new URLSearchParams(location.search).get('page');
-  const index = pages.findIndex(page => page.id === id);
-  const page = pages[index];
-
-  if (page) {
-    document.title = page.title + ' · 日记苯';
-    number.textContent = '第 ' + String(Number(diary.dataset.firstPage) + index).padStart(2, '0') + ' 页';
-    diary.hidden = false;
-    openDiary(diary, page);
-  } else {
-    number.hidden = true;
-    document.getElementById('missing-note')!.hidden = false;
-  }
-</script>

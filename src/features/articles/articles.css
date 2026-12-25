@@ -1,0 +1,72 @@
+.intro {
+  padding-block: var(--line-spacing);
+}
+.intro h1 {
+  line-height: calc(2 * var(--line-spacing));
+}
+
+@media (max-width: 40rem) {
+  .intro h1 {
+    font-size: clamp(1.5rem, 5vw, 2rem);
+    line-height: var(--line-spacing);
+  }
+}
+
+.intro p,
+.post-row p {
+  color: var(--muted);
+}
+.ruled-page :is(.intro p, .post-row) {
+  line-height: var(--line-spacing);
+}
+
+.post-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.post-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr);
+  gap: clamp(0.75rem, 4vw, 1.75rem);
+  padding-block-end: var(--line-spacing);
+}
+
+.post-row h2 {
+  font-size: 1.3rem;
+}
+.post-row h2 a {
+  text-decoration: none;
+}
+.post-row h2 a:not([data-rough-active]):hover,
+.post-row h2 a:not([data-rough-active]):focus-visible {
+  text-decoration: underline;
+}
+.post-meta {
+  display: grid;
+  align-content: start;
+  color: var(--muted);
+}
+.post-meta time,
+.article-meta {
+  color: var(--accent);
+}
+.post-meta time {
+  font-variant-numeric: tabular-nums;
+}
+.post-meta span {
+  font-size: 0.875rem;
+}
+
+.article {
+  max-width: 42rem;
+  padding-block: 2.5rem;
+}
+
+.article header {
+  margin-bottom: 1.5rem;
+}
+.article > * + * {
+  margin-top: 1rem;
+}

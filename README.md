@@ -2,6 +2,14 @@
 
 用 Astro、TypeScript、Markdown 和原生 CSS 写的静态个人博客。
 
+## 项目手册
+
+- [产品方向和阶段目标](docs/roadmap.md) 记录已交付的体验、后续建议和待决定的问题。
+- [架构与数据](docs/architecture.md) 说明页面入口、模块边界和存储格式。
+- [视觉与交互](docs/design.md) 记录用色、纸张、书签和书写约定。
+- [设计决策记录](docs/decisions.md) 保存重要选择的背景与代价。
+- [开发与文档维护规范](AGENTS.md) 说明代码放在哪里、改动后更新哪份文档。
+
 ## 本地开发
 
 要求 Node.js 22.12 或更高版本。
@@ -11,16 +19,16 @@ npm ci
 npm run dev
 ```
 
-访问终端显示的本地地址。静态发布时运行 `npm run build`，产物在 `dist/`。
+访问终端显示的本地地址。已有日记时请沿用相同的协议、主机名和端口，例如 `http://localhost:4321`。端口改变会使用独立的浏览器存储。静态发布时运行 `npm run build`，产物在 `dist/`。
 
 ## 从哪里开始读
 
 - `src/pages/index.astro` 展示最近五篇文章。
 - `src/pages/archive.astro` 按日期倒序列出全部文章。
-- `src/components/PostList.astro` 负责文章的双列布局。
+- `src/features/articles/PostList.astro` 负责文章的双列布局。
 - `src/pages/posts/[id].astro` 从文章数据生成详情页。
 - `src/content.config.ts` 定义文章的必填字段。
-- `src/styles/global.css` 放颜色、字体和公共布局。
+- `src/styles/global.css` 放字体和公共布局，颜色及翻页时长集中在 `src/styles/variables.css`。
 
 ## 添加文章
 

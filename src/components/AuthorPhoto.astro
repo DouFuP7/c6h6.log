@@ -1,0 +1,66 @@
+<figure class="notebook-photo">
+  <img src="/images/cat-with-mug.webp" alt="捧着杯子的小猫" width="480" height="439" />
+  <figcaption>苯人：豆腐皮7</figcaption>
+</figure>
+
+<style>
+  .notebook-photo {
+    position: relative;
+    width: 7.25rem;
+    margin: 1.25rem auto 0;
+    padding: 0.45rem;
+    border: 1px solid var(--paper-edge);
+    background: #fff;
+    box-shadow: 1px 3px 7px rgb(66 48 31 / 12%);
+  }
+
+  .notebook-photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .notebook-photo figcaption {
+    margin-top: 0.35rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    text-align: center;
+  }
+
+  .notebook-photo::before,
+  .notebook-photo::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+  }
+
+  .notebook-photo::before {
+    inset-block-start: 0.15rem;
+    inset-inline-start: 0.52rem;
+    width: 2px;
+    height: 0.65rem;
+    background: #65534a;
+    transform: rotate(28deg);
+  }
+
+  .notebook-photo::after {
+    inset-block-start: -0.26rem;
+    inset-inline-start: 0.44rem;
+    width: 0.68rem;
+    height: 0.68rem;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, #c28d77, #8e4938 65%, #6b352b);
+    box-shadow: 1px 2px 2px rgb(66 48 31 / 28%);
+  }
+
+  @media (min-width: 64rem) {
+    .notebook-photo {
+      position: absolute;
+      inset-block-start: 4.5rem;
+      inset-inline-start: calc((100% - var(--content-width)) / 4);
+      width: min(11rem, calc((100% - var(--content-width)) / 2 - 2rem));
+      margin: 0;
+      transform: translateX(-50%);
+    }
+  }
+</style>

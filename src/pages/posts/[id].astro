@@ -1,9 +1,10 @@
 ---
 import { render } from 'astro:content';
+import '@/features/articles/articles.css';
 import type { CollectionEntry } from 'astro:content';
 import BackToHome from '../../components/BackToHome.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { getPostsNewestFirst } from '../../lib/posts';
+import { getPostsNewestFirst } from '@/features/articles/posts';
 
 export async function getStaticPaths() {
   const posts = await getPostsNewestFirst();

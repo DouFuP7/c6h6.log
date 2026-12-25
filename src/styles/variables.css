@@ -1,0 +1,13 @@
+:root {
+  color-scheme: light;
+  --paper: #f6f4ec;
+  --page-background: #efede4;
+  --ink: #402b20;
+  --muted: #684a34;
+  --accent: #823e28;
+  --rule: #dcd3c2;
+  --paper-edge: #bdb19b;
+  --end-rule: #c4b7a0;
+  --content-width: 42rem;
+  --page-turn-duration: 300ms;
+}

@@ -1,0 +1,41 @@
+---
+import './diary.css';
+
+interface Props {
+  firstPage: number;
+}
+
+const { firstPage } = Astro.props;
+---
+<section class="diary" id="diary" data-first-page={firstPage} hidden>
+  <div class="diary-sheet" tabindex="0" aria-label="日记纸，点击书写，回车落笔，拖动划掉">
+    <div class="diary-ink"></div>
+    <svg class="diary-marks" aria-hidden="true"></svg>
+    <div class="diary-photos"></div>
+    <div class="diary-draft" contenteditable="plaintext-only" role="textbox"
+      aria-label="正在书写" spellcheck="false" hidden></div>
+  </div>
+</section>
+<p id="missing-note" hidden>请通过书签打开此浏览器中保存的日记页。</p>
+
+<script>
+  import { readLocalPages } from '@/services/localPages';
+  import { openDiary } from './editor';
+
+  const diary = document.querySelector<HTMLElement>('#diary')!;
+  const number = document.querySelector<HTMLElement>('.notebook-page-number')!;
+  const pages = readLocalPages();
+  const id = new URLSearchParams(location.search).get('page');
+  const index = pages.findIndex(page => page.id === id);
+  const page = pages[index];
+
+  if (page) {
+    document.title = page.title + ' · 日记苯';
+    number.textContent = '第 ' + String(Number(diary.dataset.firstPage) + index).padStart(2, '0') + ' 页';
+    diary.hidden = false;
+    openDiary(diary, page);
+  } else {
+    number.hidden = true;
+    document.getElementById('missing-note')!.hidden = false;
+  }
+</script>

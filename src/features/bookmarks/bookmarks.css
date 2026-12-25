@@ -1,0 +1,133 @@
+.bookmarks,
+.bookmark-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bookmarks a,
+.bookmark-add {
+  --bookmark-depth: 2;
+  position: relative;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid hsl(35deg 20% calc(73% - var(--bookmark-depth) * 2%));
+  border-radius: 0 0.25rem 0.25rem 0;
+  color: var(--ink);
+  background: hsl(37deg 35% calc(91% - var(--bookmark-depth) * 2.7%));
+  font: inherit;
+  text-decoration: none;
+}
+
+.bookmark-label {
+  display: block;
+  max-width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmarks a[aria-current="page"] {
+  --bookmark-depth: 0;
+}
+
+.bookmarks a:hover,
+.bookmarks a[aria-current="page"],
+.bookmark-add:hover {
+  color: var(--accent);
+}
+
+.bookmark-add {
+  border-style: dashed;
+  cursor: pointer;
+}
+
+@media (min-width: 57rem) {
+  .bookmarks {
+    position: absolute;
+    z-index: 1;
+    inset-block-start: 6.25rem;
+    inset-inline-start: calc(100% - 0.2rem);
+  }
+
+  .bookmarks,
+  .bookmark-list {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .bookmarks a,
+  .bookmark-add {
+    padding-inline: 0.7rem;
+    border-inline-start: 0;
+    background-image: linear-gradient(to right, rgb(87 65 39 / 16%), transparent 0.55rem);
+    box-shadow: 2px 2px 4px rgb(66 48 31 / 13%);
+    transform: translateX(var(--bookmark-shift, 0)) rotate(var(--bookmark-tilt, -1deg));
+    transform-origin: left center;
+  }
+
+  .bookmarks a:nth-child(3n + 2) {
+    --bookmark-shift: 0.07rem;
+    --bookmark-tilt: 1.8deg;
+  }
+
+  .bookmarks a:nth-child(3n) {
+    --bookmark-shift: -0.12rem;
+    --bookmark-tilt: -2deg;
+  }
+
+  .bookmarks a[aria-current="page"] {
+    padding-inline-end: 0.95rem;
+  }
+}
+
+.notebook-dialog {
+  width: min(23rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 4px 5px 0 #d9cebb;
+}
+
+.notebook-dialog::backdrop {
+  background: rgb(66 48 31 / 25%);
+}
+
+.notebook-dialog form {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.notebook-dialog input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid var(--paper-edge);
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+.notebook-form-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.notebook-dialog .notebook-form-actions {
+  justify-content: flex-end;
+}
+
+.notebook-form-actions button {
+  padding: 0.25rem 0.75rem;
+  border: 1px solid var(--paper-edge);
+  background: #eae3d6;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.notebook-status {
+  color: var(--accent);
+  font-size: 0.875rem;
+}
