@@ -1,0 +1,4 @@
+interface:
+  display_name: "日记苯开发"
+  short_description: "按功能定位日记苯的源码、交互规范和数据约定，同步维护项目文档"
+  default_prompt: "使用 $c6h6-dev 接续日记苯开发，只读取本次需求涉及的源码和文档。"

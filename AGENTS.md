@@ -2,7 +2,7 @@
 
 ## 开始前
 
-先读 README.md 的项目手册，按任务查看 docs/architecture.md、docs/design.md 和 docs/roadmap.md。查看现有改动并保留用户正在编辑的内容。路线图中的建议不等于本次开发授权。
+开发、排障或设计日记苯时，使用仓库内的 `$c6h6-dev`。若当前会话未发现它，直接读取 [.agents/skills/c6h6-dev/SKILL.md](.agents/skills/c6h6-dev/SKILL.md)。按任务查对应章节即可，完整索引见 README.md。查看现有改动并保留用户正在编辑的内容。路线图中的建议不等于本次开发授权。
 
 ## 代码组织
 
@@ -16,9 +16,10 @@
 
 | 发生的变化 | 同次修改的文档 |
 | --- | --- |
-| 启动、写文章、目录入口 | README.md |
+| 启动、写文章、目录入口 | README.md，若功能入口变化也更新项目 Skill 的定位表 |
 | 模块职责、数据流、兼容策略 | docs/architecture.md |
 | 颜色、布局、手势、键盘、动画 | docs/design.md |
+| 回放、备份或同步方案 | docs/replay-and-storage.md，区分草案与实现 |
 | 产品目标、进度、尚未确定的方向 | docs/roadmap.md |
 | 重要取舍或替代已有方案 | docs/decisions.md，追加编号、状态、背景、选择、代价 |
 
